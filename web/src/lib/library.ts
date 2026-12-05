@@ -13,6 +13,8 @@ export interface SavedTag {
     lastScanned: number;
     /** The automation written on it, when there is one */
     automation?: string;
+    /** The chore written on it, when there is one */
+    chore?: string;
 }
 
 export const TAGS_KEY = 'beacon.tags';

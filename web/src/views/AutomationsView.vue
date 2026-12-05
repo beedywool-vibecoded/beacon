@@ -2,8 +2,8 @@
 // Automations: a tag that does things when it touches the phone, even with Beacon closed. Each one
 // is written on a tag once ("Write to a tag"); changing its steps later needs no new write (the tag
 // only carries its id and secret, the steps stay here). New ones start from the gallery.
-import { computed, onMounted } from 'vue';
-import { ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import AppMark from '@beedywool/kit/components/AppMark.vue';
 import M3Menu from '@beedywool/kit/components/M3Menu.vue';
@@ -18,8 +18,8 @@ import { fromTemplate, type Template } from '@/lib/gallery';
 import { sentence } from '@/lib/sentence';
 import { ago } from '@/lib/library';
 import { BeaconNfc } from '@/lib/nfc';
-import { holdTag } from '@/lib/scan';
-import { findTag, putAutomation, putTag, reads, refreshNative, removeAutomation, store } from '@/lib/store';
+import { tagsWith, writeLink } from '@/lib/link';
+import { putAutomation, refreshNative, removeAutomation, store } from '@/lib/store';
 import { readNfcState } from '@/lib/nfcState';
 
 const editing = ref(false);
@@ -30,7 +30,29 @@ const busy = ref(false);
 const log = ref(false);
 const logFor = ref<string | undefined>();
 
-onMounted(() => void readNfcState());
+// From a tag's page: ?edit=<id> opens that automation; ?new=1&tag=<uid> starts a new one and, saved
+// or not, goes back to the tag (with ?pick=<id> when saved, so the tag page offers to write it)
+const route = useRoute();
+const router = useRouter();
+const forTag = ref(typeof route.query.tag === 'string' ? route.query.tag : '');
+let savedId = '';
+function backToTag() {
+    if (!forTag.value) return;
+    const uid = forTag.value;
+    forTag.value = '';
+    void router.replace(savedId ? `/tag/${uid}?pick=a.${savedId}` : `/tag/${uid}`);
+}
+watch(editing, (v) => !v && backToTag());
+watch(gallery, (v) => !v && !editing.value && backToTag());
+
+onMounted(() => {
+    void readNfcState();
+    const id = route.query.edit;
+    const a = typeof id === 'string' ? store.automations.find((x) => x.id === id) : undefined;
+    if (a) edit(a);
+    else if (route.query.new) create();
+    if (id || route.query.new) void router.replace({ query: forTag.value ? { tag: forTag.value } : {} });
+});
 
 function create() {
     gallery.value = true;
@@ -50,6 +72,10 @@ function edit(a: Automation) {
 async function save(a: Automation) {
     const wasNew = isNew.value;
     await putAutomation(a);
+    if (forTag.value) {
+        savedId = a.id;
+        return toast('Saved.');
+    }
     toast(
         wasNew ? 'Saved. Write it to a tag to use it.' : 'Saved.',
         false,
@@ -60,27 +86,9 @@ async function save(a: Automation) {
 async function writeTag(a: Automation) {
     busy.value = true;
     try {
-        const tag = await holdTag(
-            { op: 'write', records: [{ type: 'beacon', id: a.id, key: a.key }] },
-            `Write ${a.name}`
-        );
-        if (!tag) return;
-        reads[tag.uid] = tag;
-        const known = findTag(tag.uid);
-        await putTag(
-            known
-                ? { ...known, automation: a.id, lastScanned: Date.now(), type: tag.type }
-                : {
-                      uid: tag.uid,
-                      name: a.name,
-                      place: '',
-                      icon: 'nfc',
-                      type: tag.type,
-                      lastScanned: Date.now(),
-                      automation: a.id,
-                  }
-        );
-        toast(known ? 'Written.' : 'Written and kept in Tags.');
+        const known = new Set(store.tags.map((t) => t.uid));
+        const tag = await writeLink({ kind: 'automation', id: a.id });
+        if (tag) toast(known.has(tag.uid) ? 'Written.' : 'Written and kept in Tags.');
     } finally {
         busy.value = false;
     }
@@ -119,7 +127,6 @@ const menu = (a: Automation) => [
     { label: 'Runs', icon: 'runLog' as const, run: () => openLog(a.id) },
     { label: 'Delete', icon: 'remove' as const, danger: true, run: () => void remove(a) },
 ];
-const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.id).length;
 const lastRun = (a: Automation) => store.runs.find((r) => r.id === a.id);
 const summary = (a: Automation) => {
     const first = a.turns[0] ?? [];
@@ -127,8 +134,13 @@ const summary = (a: Automation) => {
     return a.turns.length > 1 ? `Takes turns · ${text}` : text;
 };
 const line = (a: Automation) => {
-    const n = tagCount(a);
-    const tags = n ? (n === 1 ? 'On 1 tag' : `On ${n} tags`) : 'Not on a tag yet';
+    // The library's names of its tags ("On Bedside, Desk"), a count past two
+    const on = tagsWith({ kind: 'automation', id: a.id }).map((t) => t.name || 'a tag');
+    const tags = !on.length
+        ? 'Not on a tag yet'
+        : on.length <= 2
+          ? `On ${on.join(', ')}`
+          : `On ${on[0]} and ${on.length - 1} more`;
     const r = lastRun(a);
     return r ? `${tags} · ran ${ago(r.at).toLowerCase()}` : tags;
 };

@@ -111,7 +111,29 @@ const DONE = {
     c1: [now - 7 * D, now - 4 * D, now - 1 * D],
     c3: [now - 2 * D, now - 25 * H, now - 14 * H],
 };
+// Tags in the library: two run Bedtime, one a chore (the Automations cards name them)
+const TAGS = [
+    { uid: '04:11:22:33:44:55:66', name: 'Bedside', place: 'Bedroom', icon: 'bed', type: 'NTAG215', lastScanned: now - 2 * H, automation: 'a1' }, // prettier-ignore
+    { uid: '04:11:22:33:44:55:77', name: 'Hall', place: '', icon: 'door', type: 'NTAG213', lastScanned: now - 3 * D, automation: 'a1' }, // prettier-ignore
+    { uid: '04:11:22:33:44:55:88', name: 'Plants', place: 'Kitchen', icon: 'plant', type: 'NTAG213', lastScanned: now - D, chore: 'c1' }, // prettier-ignore
+];
+const BLANK_TAG = {
+    uid: '04:A2:3B:91:C2:5E:80',
+    techs: ['NfcA', 'MifareUltralight', 'Ndef'],
+    type: 'NTAG215',
+    size: 496,
+    used: 27,
+    ndef: true,
+    writable: true,
+    canLock: true,
+    formatable: false,
+    password: 'yes',
+    protected: false,
+    records: [{ kind: 'url', fields: { url: 'https://beedywool.com' } }],
+    raw: 'd1011755046265656479776f6f6c2e636f6d',
+};
 const SEED = {
+    'beacon.tags': TAGS,
     'beacon.automations': AUTOMATIONS,
     'beacon.runs': RUNS,
     'beacon.vars': { waterings: '12', mode: 'yes' },
@@ -463,6 +485,37 @@ await settle(p, 300);
 await p.getByRole('menuitem', { name: 'History' }).click();
 await settle(p);
 await shot(p, 'chore-history-360', false);
+await p.close();
+
+// --- A tag's page: what it does ------------------------------------------------------------------
+p = await open();
+await go(p, '/tag/04:11:22:33:44:55:66');
+await shot(p, 'tag-linked-360');
+await p.close();
+p = await open({ width: 1200, height: 900 });
+await go(p, '/tag/04:11:22:33:44:55:88');
+await shot(p, 'tag-chore-1200');
+await p.close();
+p = await open({ dark: true });
+await go(p, '/tag/04:11:22:33:44:55:66');
+await shot(p, 'tag-linked-dark-360');
+await p.close();
+// A tag Beacon doesn't know, holding a plain link: it runs nothing until something is written
+p = await open();
+await go(p, `/tag/${BLANK_TAG.uid}`);
+await p.evaluate((t) => {
+    window.beaconFake.tag = t;
+    window.beaconFake.auto = 300;
+}, BLANK_TAG);
+await p.getByRole('button', { name: 'Scan', exact: true }).click();
+await settle(p, 1500);
+await shot(p, 'tag-blank-360');
+await p.getByRole('button', { name: 'Choose' }).click();
+await settle(p);
+await shot(p, 'tag-picker-360', false);
+await dialog(p).getByText('Bedtime', { exact: true }).click();
+await settle(p);
+await shot(p, 'tag-chosen-360');
 await p.close();
 
 // --- Settings -----------------------------------------------------------------------------------

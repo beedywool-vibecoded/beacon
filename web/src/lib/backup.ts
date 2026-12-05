@@ -45,6 +45,7 @@ export function parseBackup(text: string): Backup {
         type: str(t.type),
         lastScanned: typeof t.lastScanned === 'number' ? t.lastScanned : 0,
         automation: str(t.automation) || undefined,
+        ...(str(t.chore) ? { chore: str(t.chore) } : {}),
     }));
     const automations = (Array.isArray(data.automations) ? data.automations : []).map(migrateAutomation);
     const chores: Chore[] = (Array.isArray(data.chores) ? data.chores : []).filter(isObj).map((c) => ({

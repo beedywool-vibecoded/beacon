@@ -16,18 +16,9 @@ import ProgressRing from '@/components/ProgressRing.vue';
 import NfcNotice from '@/components/NfcNotice.vue';
 import { choreStatus, dueText, newChore, scheduleText, type Chore } from '@/lib/chores';
 import { ago } from '@/lib/library';
-import { holdTag } from '@/lib/scan';
-import {
-    findTag,
-    lastDone,
-    markChoreDone,
-    putChore,
-    putTag,
-    reads,
-    refreshNative,
-    removeChore,
-    store,
-} from '@/lib/store';
+import { writeLink } from '@/lib/link';
+import { useRoute, useRouter } from 'vue-router';
+import { lastDone, markChoreDone, putChore, refreshNative, removeChore, store } from '@/lib/store';
 
 const editing = ref(false);
 const current = ref<Chore>(newChore());
@@ -44,7 +35,14 @@ const onVis = () => {
         void refreshNative();
     }
 };
+// From a tag's page: ?edit=<id> opens that chore
+const route = useRoute();
+const router = useRouter();
 onMounted(() => {
+    const id = route.query.edit;
+    const c = typeof id === 'string' ? store.chores.find((x) => x.id === id) : undefined;
+    if (c) edit(c);
+    if (id) void router.replace({ query: {} });
     timer = window.setInterval(() => (now.value = Date.now()), 60_000);
     document.addEventListener('visibilitychange', onVis);
 });
@@ -85,16 +83,9 @@ async function done(c: Chore) {
     toast(`${c.name}: done.`);
 }
 async function writeTag(c: Chore) {
-    const tag = await holdTag({ op: 'write', records: [{ type: 'chore', id: c.id, key: c.key }] }, `Write ${c.name}`);
-    if (!tag) return;
-    reads[tag.uid] = tag;
-    const known = findTag(tag.uid);
-    await putTag(
-        known
-            ? { ...known, lastScanned: Date.now(), type: tag.type }
-            : { uid: tag.uid, name: c.name, place: '', icon: c.icon, type: tag.type, lastScanned: Date.now() }
-    );
-    toast(known ? 'Written.' : 'Written and kept in Tags.');
+    const known = new Set(store.tags.map((t) => t.uid));
+    const tag = await writeLink({ kind: 'chore', id: c.id });
+    if (tag) toast(known.has(tag.uid) ? 'Written.' : 'Written and kept in Tags.');
 }
 async function remove(c: Chore) {
     if (!(await confirmDelete(c.name, 'Its tag will do nothing.'))) return;

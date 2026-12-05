@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// One tag: what's on it, the chip, and what can be done to it (copy, erase, password, read-only).
+// One tag: what it does (the automation or chore written on it, chosen and written from here), what's
+// on it, the chip, and what can be done to it (copy, erase, password, read-only).
 // What was read comes from this session's last scan of it (`reads`); a saved tag not scanned since
 // Beacon started shows its library entry and asks to be scanned for the rest.
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import ProgressBar from '@beedywool/kit/components/ProgressBar.vue';
@@ -11,6 +12,9 @@ import { confirmAction, confirmDelete } from '@beedywool/kit/lib/confirm';
 import SaveTagDialog from '@/components/SaveTagDialog.vue';
 import PasswordDialog from '@/components/PasswordDialog.vue';
 import NfcNotice from '@/components/NfcNotice.vue';
+import IconChip from '@/components/IconChip.vue';
+import LinkPicker from '@/components/LinkPicker.vue';
+import { describe, holdsOther, linkOf, writeLink, type LinkTarget } from '@/lib/link';
 import { holdTag } from '@/lib/scan';
 import { findTag, reads, removeTag, store } from '@/lib/store';
 import { ago, tagIcon, type SavedTag } from '@/lib/library';
@@ -38,6 +42,50 @@ const entry = computed<SavedTag>(
 );
 const editing = ref(false);
 const pwOpen = ref(false);
+
+// What this tag does: the link written on it, or one chosen here and not written yet
+const link = computed(() => linkOf(uid.value));
+const picking = ref(false);
+const choice = ref<LinkTarget | null>(null);
+const chosen = computed(() => (choice.value ? describe(choice.value) : null));
+const KIND = { automation: 'Automation', chore: 'Chore' } as const;
+// Back from "New automation" (?pick=a.<id>): the new one is offered for writing
+watch(
+    () => route.query.pick,
+    (p) => {
+        if (typeof p !== 'string' || p.length < 3) return;
+        choice.value = { kind: p.startsWith('c.') ? 'chore' : 'automation', id: p.slice(2) };
+        void router.replace({ query: {} });
+    },
+    { immediate: true }
+);
+const blankLine = computed(() =>
+    holdsOther(read.value)
+        ? 'What it holds opens in other apps. It runs nothing in Beacon until an automation or chore is written on it.'
+        : 'It does nothing by itself until an automation or chore is written on it.'
+);
+async function writeChoice() {
+    if (!choice.value) return;
+    if (holdsOther(read.value)) {
+        const ok = await confirmAction('Write over what’s on it?', 'What the tag holds now is replaced.', 'Write');
+        if (!ok) return;
+    }
+    busy.value = true;
+    try {
+        const t = await writeLink(choice.value, uid.value);
+        if (!t) return;
+        choice.value = null;
+        toast('Written.');
+    } finally {
+        busy.value = false;
+    }
+}
+function editLink() {
+    const l = link.value;
+    if (l) void router.push(l.kind === 'automation' ? `/automations?edit=${l.id}` : `/chores?edit=${l.id}`);
+}
+const createAutomation = () => void router.push(`/automations?new=1&tag=${encodeURIComponent(uid.value)}`);
+const readOnly = computed(() => !!read.value && !read.value.writable);
 
 const records = computed(() =>
     (read.value?.records ?? []).map((r) => {
@@ -182,6 +230,69 @@ async function forget() {
             <div class="col">
                 <section class="card">
                     <div class="card-head">
+                        <Icon name="bolt" />
+                        <h2>What this tag does</h2>
+                    </div>
+                    <div class="body">
+                        <div class="glide">
+                            <div v-if="chosen" class="what">
+                                <IconChip :name="chosen.icon" tone="primary" />
+                                <div class="grow">
+                                    <div>{{ chosen.name }}</div>
+                                    <div class="muted small">{{ KIND[chosen.kind] }} · not written yet</div>
+                                </div>
+                            </div>
+                            <div v-else-if="link" class="what">
+                                <IconChip :name="link.icon" />
+                                <div class="grow">
+                                    <div>{{ link.name }}</div>
+                                    <div class="muted small">{{ KIND[link.kind] }}</div>
+                                </div>
+                            </div>
+                            <p v-else class="muted line">{{ blankLine }}</p>
+                        </div>
+                        <p v-if="readOnly && !link" class="muted small line">This tag is read-only.</p>
+                        <div class="foot">
+                            <template v-if="chosen">
+                                <button
+                                    type="button"
+                                    class="btn btn-filled st"
+                                    :disabled="busy || readOnly"
+                                    @click="writeChoice"
+                                >
+                                    <Icon name="contactless" :size="18" /> Write to this tag
+                                </button>
+                                <button type="button" class="btn btn-text st" @click="choice = null">Cancel</button>
+                            </template>
+                            <template v-else-if="link">
+                                <button v-if="!link.unknown" type="button" class="btn btn-tonal st" @click="editLink">
+                                    <Icon name="edit" :size="18" /> Edit
+                                </button>
+                                <button
+                                    v-if="!readOnly"
+                                    type="button"
+                                    class="btn btn-text st"
+                                    :disabled="busy"
+                                    @click="picking = true"
+                                >
+                                    Change
+                                </button>
+                            </template>
+                            <button
+                                v-else-if="!readOnly"
+                                type="button"
+                                class="btn btn-filled st"
+                                :disabled="busy"
+                                @click="picking = true"
+                            >
+                                <Icon name="bolt" :size="18" /> Choose
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-head">
                         <Icon :name="saved ? tagIcon(saved.icon) : 'nfc'" />
                         <h2>On the tag</h2>
                         <button
@@ -313,6 +424,7 @@ async function forget() {
         </div>
 
         <SaveTagDialog v-model="editing" :tag="entry" :is-new="!saved" />
+        <LinkPicker v-model="picking" @pick="(t) => (choice = t)" @create="createAutomation" />
         <PasswordDialog v-model="pwOpen" :remove="Boolean(read?.protected)" @done="onPassword" />
     </div>
 </template>
@@ -349,6 +461,14 @@ async function forget() {
 }
 .value {
     overflow-wrap: anywhere;
+}
+.what {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.line {
+    margin: 0;
 }
 .mono {
     font-family: var(--mono);
