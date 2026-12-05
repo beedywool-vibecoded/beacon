@@ -16,30 +16,31 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 
 ## Layout
 
-| Path                                                  | What                                                                                                                                                   |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `web/src/app.ts`, `main.ts`, `icons.ts`, `styles.css` | Name, mark, sections, theme; the kit's install (`pwa: false`, no sign-in, `updates` from GitHub releases)                                              |
-| `web/src/views/`                                      | Tags (home), Tag (one tag), Write, Automations, Chores, Settings (the kit's `SettingsPage`, no-auth form)                                              |
-| `web/src/components/steps/`                           | The automation editor: step rows (sentences), step dialogs, "Add a step" picker, conditions, turns                                                     |
-| `web/src/lib/steps.ts`, `gallery.ts`, `chores.ts`     | Step types, sentences and fields (a contract with `Steps.kt`); ready-made automations; chore schedules                                                 |
-| `web/src/lib/presets.ts`, `pwas.ts`                   | Extension points ("Your apps" presets, Lights scenes); the owner's web apps for "Open one of my apps"                                                  |
-| `web/src/components/`                                 | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                                                                  |
-| `web/src/lib/records.ts`, `actions.ts`                | What can be written and what automations do: the shapes shared with the native side (a contract)                                                       |
-| `web/src/lib/nfc.ts`                                  | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                                                                      |
-| `web/src/lib/nfcFake.ts`                              | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                                                             |
-| `web/src/lib/store.ts`, `library.ts`, `backup.ts`     | Data in Capacitor Preferences; the backup file (Settings → Data → Backup)                                                                              |
-| `web/capacitor.config.ts`                             | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                                                                          |
-| `android/app/src/main/java/casa/mignon/beacon/`       | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store`                                              |
-| `…/beacon/nfc/`                                       | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread                                                  |
-| `…/beacon/automation/`                                | `Steps`/`Engine`/`Conditions`/`Template` (pure, JVM tests), `Runner` (threads, long waits, run log), `AndroidEffects` (each step on Android), `Shield` |
-| `…/beacon/chores/`, `lights/`, `ui/`                  | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; native popups, notifications, palette, icons                                     |
-| `android/app/src/test/`                               | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                                                               |
-| `android/app/build.gradle`                            | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink                                                |
-| `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge                                              |
-| `tools/screenshots-automations.mjs`                   | The 0.2 pages and dialogs (automations, editor, picker, chores, settings) and `spacing.json` (measured)                                                |
-| `tools/native-icons.sh`                               | The Material Symbols font and `res/raw/icon_names.txt` for native popups and notification icons                                                        |
-| `.github/workflows/release.yml`                       | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                                                                       |
-| `docs/shield-intent.md`                               | The broadcast, extras and signature permission Shield must implement                                                                                   |
+| Path                                                  | What                                                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web/src/app.ts`, `main.ts`, `icons.ts`, `styles.css` | Name, mark, sections, theme; the kit's install (`pwa: false`, no sign-in, `updates` from GitHub releases)                                                        |
+| `web/src/views/`                                      | Tags (home), Tag (one tag), Write, Automations, Chores, Settings (the kit's `SettingsPage`, no-auth form)                                                        |
+| `web/src/components/steps/`                           | The automation editor: step rows (sentences), step dialogs, "Add a step" picker, conditions, turns                                                               |
+| `web/src/lib/steps.ts`, `gallery.ts`, `chores.ts`     | Step types, sentences and fields (a contract with `Steps.kt`); ready-made automations; chore schedules                                                           |
+| `web/src/lib/link.ts`, `components/LinkPicker.vue`    | What a tag does: the automation or chore written on it (`linkOf`), one `writeLink` for every write (library keeps `automation` / `chore`), the tag page's picker |
+| `web/src/lib/presets.ts`, `pwas.ts`                   | Extension points ("Your apps" presets, Lights scenes); the owner's web apps for "Open one of my apps"                                                            |
+| `web/src/components/`                                 | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                                                                            |
+| `web/src/lib/records.ts`, `actions.ts`                | What can be written and what automations do: the shapes shared with the native side (a contract)                                                                 |
+| `web/src/lib/nfc.ts`                                  | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                                                                                |
+| `web/src/lib/nfcFake.ts`                              | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                                                                       |
+| `web/src/lib/store.ts`, `library.ts`, `backup.ts`     | Data in Capacitor Preferences; the backup file (Settings → Data → Backup)                                                                                        |
+| `web/capacitor.config.ts`                             | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                                                                                    |
+| `android/app/src/main/java/casa/mignon/beacon/`       | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store`                                                        |
+| `…/beacon/nfc/`                                       | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread                                                            |
+| `…/beacon/automation/`                                | `Steps`/`Engine`/`Conditions`/`Template` (pure, JVM tests), `Runner` (threads, long waits, run log), `AndroidEffects` (each step on Android), `Shield`           |
+| `…/beacon/chores/`, `lights/`, `ui/`                  | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; native popups, notifications, palette, icons                                               |
+| `android/app/src/test/`                               | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                                                                         |
+| `android/app/build.gradle`                            | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink                                                          |
+| `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge                                                        |
+| `tools/screenshots-automations.mjs`                   | The 0.2 pages and dialogs (automations, editor, picker, chores, settings) and `spacing.json` (measured)                                                          |
+| `tools/native-icons.sh`                               | The Material Symbols font and `res/raw/icon_names.txt` for native popups and notification icons                                                                  |
+| `.github/workflows/release.yml`                       | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                                                                                 |
+| `docs/shield-intent.md`                               | The broadcast, extras and signature permission Shield must implement                                                                                             |
 
 ## How the pieces talk
 
