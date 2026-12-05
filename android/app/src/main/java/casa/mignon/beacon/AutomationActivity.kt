@@ -81,9 +81,9 @@ class AutomationActivity : Activity() {
         running++
         Runner.run(applicationContext, a, source, foreground = true, tag = tag) { done ->
             runOnUiThread {
-                // A word when something went wrong; when all went well the steps speak for themselves
-                if (!done.ok) Toast.makeText(applicationContext, "${a.name}: a step failed. Beacon shows which.", Toast.LENGTH_LONG).show()
-                else if (a.turns.flatten().none { it.type in SHOWS }) Toast.makeText(applicationContext, a.name, Toast.LENGTH_SHORT).show()
+                // Silent when all went well: only the automation's own Show steps say something. A
+                // failure leaves a notification (tap: the run log says which step), never a toast.
+                if (!done.ok) Notifier.failed(applicationContext, a.id, a.name, a.icon)
                 running--
                 finishIfIdle()
             }
@@ -162,7 +162,6 @@ class AutomationActivity : Activity() {
         const val EXTRA_SOURCE = "casa.mignon.beacon.SOURCE"
         /** Cancel on "Run this automation?": just closes the notification */
         const val EXTRA_DISMISS = "casa.mignon.beacon.DISMISS"
-        private val SHOWS = setOf("toast", "popup", "notify", "speak", "read_tag")
 
         fun confirmId(automationId: String) = automationId.hashCode() and 0x3fffffff
     }

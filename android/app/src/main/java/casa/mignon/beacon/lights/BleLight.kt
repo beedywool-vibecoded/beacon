@@ -97,11 +97,13 @@ object BleLight {
             val noResponse = ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
             val type = if (noResponse) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             val encrypted = Elk.isEncryptedName(name)
-            for (f in frames) {
+            for ((i, f) in frames.withIndex()) {
                 val bytes = Elk.forDevice(f, encrypted)
                 write(gatt, ch, bytes, type)
                 // A write without response is only queued: give each its moment (Lights waits too)
-                if (noResponse) Thread.sleep(60) else q.poll(1000, TimeUnit.MILLISECONDS)
+                if (!noResponse) q.poll(1000, TimeUnit.MILLISECONDS)
+                // After "power on", the strip's wake-up time before the look (Elk.pauseAfter)
+                if (i < frames.lastIndex) Elk.pauseAfter(f, noResponse).takeIf { it > 0 }?.let(Thread::sleep)
             }
             Thread.sleep(150)
         } finally {

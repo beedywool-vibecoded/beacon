@@ -13,12 +13,14 @@ import { pageKey as keyOf } from '@beedywool/kit/lib/settingsTabs';
 import HoldTagDialog from './components/HoldTagDialog.vue';
 import { NAV } from './app';
 import { loadStore, refreshScans, store } from './lib/store';
+import { loadLinks } from './lib/appStore';
 
 const route = useRoute();
 const pageKey = computed(() => keyOf(route));
 
 onMounted(() => {
     void loadStore();
+    void loadLinks();
     // Tags scanned while Beacon was in the background (the automation activity notes when)
     void CapApp.addListener('resume', () => void refreshScans()).catch(() => {});
 });

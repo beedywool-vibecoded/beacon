@@ -53,6 +53,16 @@ onMounted(() => {
     else if (route.query.new) create();
     if (id || route.query.new) void router.replace({ query: forTag.value ? { tag: forTag.value } : {} });
 });
+// From the notification of a tag run where a step failed: ?log=<id> opens that automation's run log
+watch(
+    () => route.query.log,
+    (id) => {
+        if (typeof id !== 'string' || !id) return;
+        openLog(id);
+        void router.replace({ query: {} });
+    },
+    { immediate: true }
+);
 
 function create() {
     gallery.value = true;

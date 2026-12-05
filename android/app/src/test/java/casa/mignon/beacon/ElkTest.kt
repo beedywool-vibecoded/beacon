@@ -33,6 +33,17 @@ class ElkTest {
         assertEquals(4, Elk.framesFor("effect", "", 100, 0, 21, 60).size)
     }
 
+    @Test fun everyShowingStepPowersOnFirst() {
+        val on = Elk.hex(Elk.power(true))
+        for (mode in listOf("on", "color", "white", "effect", "brightness")) {
+            assertEquals(mode, on, Elk.hex(Elk.framesFor(mode, "#ff0000", 50, 50, 3, 50).first()))
+        }
+        // The strip wakes before the look: a pause after power on, the usual pacing otherwise
+        assertEquals(Elk.POWER_ON_PAUSE_MS, Elk.pauseAfter(Elk.power(true), noResponse = true))
+        assertEquals(60L, Elk.pauseAfter(Elk.color("#ff0000"), noResponse = true))
+        assertEquals(0L, Elk.pauseAfter(Elk.color("#ff0000"), noResponse = false))
+    }
+
     @Test fun obfuscationRoundTrips() {
         val r = ByteArray(12) { (it * 37 + 5).toByte() }
         val cmd = Elk.power(true)

@@ -14,6 +14,7 @@ import NeedsNotice from './NeedsNotice.vue';
 import StepList from './steps/StepList.vue';
 import { automationIcon, automationNeeds, automationProblem, type Automation } from '@/lib/actions';
 import { TEMPLATES } from '@/lib/gallery';
+import { expandPresets } from '@/lib/presets';
 import type { IconName } from '@beedywool/kit/components/Icon.vue';
 
 const open = defineModel<boolean>({ required: true });
@@ -90,10 +91,12 @@ const ERRORS = [
     { value: 'stop' as const, label: 'Stop' },
 ];
 
-function save() {
+async function save() {
     tried.value = true;
     if (problem.value) return;
-    emit('save', { ...edit.value, name: edit.value.name.trim() });
+    // Steps from Your apps become the plain steps they stand for: the native side never sees a preset
+    const turns = await Promise.all(edit.value.turns.map((t) => expandPresets(t)));
+    emit('save', { ...edit.value, turns, name: edit.value.name.trim() });
     open.value = false;
 }
 async function beforeClose() {

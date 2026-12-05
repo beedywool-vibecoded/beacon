@@ -29,6 +29,14 @@ test('a backup reads back as it was saved', () => {
     assert.equal(backupName(new Date('2026-12-05T10:00:00Z')), 'beacon-2026-12-05.json');
 });
 
+test('the app connections travel in the backup; an older backup has none', () => {
+    const apps = { parcel: { url: 'https://parcel.test', token: 'parcel_x' } };
+    const b = makeBackup([tag], [auto], [chore], new Date(), apps);
+    assert.deepEqual(parseBackup(JSON.stringify(b)).apps, apps);
+    assert.deepEqual(parseBackup('{"app":"beacon","version":2}').apps, {});
+    assert.deepEqual(parseBackup('{"app":"beacon","version":2,"apps":{"x":{"url":"u"}}}').apps, {});
+});
+
 test('other files are refused with a message for people', () => {
     assert.throws(() => parseBackup('not json'), /not a Beacon backup/);
     assert.throws(() => parseBackup('{"app":"other"}'), /not a Beacon backup/);

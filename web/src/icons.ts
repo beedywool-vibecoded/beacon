@@ -121,6 +121,15 @@ export const ICONS = {
     failed: 'cancel',
     runLog: 'receipt_long',
     scanBle: 'bluetooth_searching',
+    // Your apps (Settings → Apps, their steps)
+    meal: 'restaurant',
+    mood: 'mood',
+    playlist: 'queue_music',
+    heart: 'favorite',
+    shuffle: 'shuffle',
+    payments: 'payments',
+    server: 'dns',
+    restart: 'restart_alt',
 } as const satisfies IconMap;
 
 declare module '@beedywool/kit/lib/icons' {

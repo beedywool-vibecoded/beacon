@@ -3,6 +3,7 @@
 import { migrateAutomation, type Automation } from './actions.ts';
 import type { Chore } from './chores.ts';
 import type { SavedTag } from './library';
+import type { AppLink } from './appLinks.ts';
 
 export interface Backup {
     app: 'beacon';
@@ -12,15 +13,18 @@ export interface Backup {
     tags: SavedTag[];
     automations: Automation[];
     chores: Chore[];
+    /** The app connections (Settings → Apps), since 0.3.0; their tokens are in the automations too */
+    apps?: Record<string, AppLink>;
 }
 
 export function makeBackup(
     tags: SavedTag[],
     automations: Automation[],
     chores: Chore[] = [],
-    now = new Date()
+    now = new Date(),
+    apps: Record<string, AppLink> = {}
 ): Backup {
-    return { app: 'beacon', version: 2, saved: now.toISOString(), tags, automations, chores };
+    return { app: 'beacon', version: 2, saved: now.toISOString(), tags, automations, chores, apps };
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -67,7 +71,17 @@ export function parseBackup(text: string): Backup {
         tags,
         automations: automations as Automation[],
         chores,
+        apps: readApps(data.apps),
     };
+}
+
+function readApps(v: unknown): Record<string, AppLink> {
+    const out: Record<string, AppLink> = {};
+    if (!isObj(v)) return out;
+    for (const [k, l] of Object.entries(v)) {
+        if (isObj(l) && str(l.url) && str(l.token)) out[k] = { url: str(l.url), token: str(l.token) };
+    }
+    return out;
 }
 
 /** The backup's file name: beacon-2026-12-05.json */

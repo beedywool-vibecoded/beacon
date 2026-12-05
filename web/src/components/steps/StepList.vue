@@ -8,7 +8,9 @@ import StepRow from './StepRow.vue';
 import StepPicker from './StepPicker.vue';
 import StepDialog from './StepDialog.vue';
 import { hasFields } from './fields';
-import { newStep, type Step, type StepEntry } from '@/lib/steps';
+import { newStep, randomHex, type Step, type StepEntry } from '@/lib/steps';
+import type { Preset } from '@/lib/presets';
+import { toast } from '@beedywool/kit/lib/ui';
 
 const list = defineModel<Step[]>({ required: true });
 const props = defineProps<{ addLabel?: string; nested?: boolean; problems?: boolean }>();
@@ -28,6 +30,23 @@ function add(e: StepEntry) {
     current.value = s;
     isNew.value = true;
     editing.value = true;
+}
+// A preset from Your apps: one row now, its plain steps kept with it; saving puts them in its place
+async function addPreset(p: Preset) {
+    picking.value = false;
+    try {
+        const steps = await p.steps();
+        const first = steps[0];
+        list.value.push({
+            id: randomHex(4),
+            type: 'preset',
+            preset: p.id,
+            steps,
+            from: first?.from ?? { app: p.source, label: p.label, icon: p.icon },
+        });
+    } catch {
+        toast('This step could not be added. Try again.', true);
+    }
 }
 function edit(i: number) {
     current.value = list.value[i]!;
@@ -120,7 +139,7 @@ defineExpose({ add: () => (picking.value = true) });
         <button type="button" class="btn btn-tonal st add" @click="picking = true">
             <Icon name="plus" :size="18" /> {{ addLabel ?? 'Add a step' }}
         </button>
-        <StepPicker v-model="picking" @pick="add" />
+        <StepPicker v-model="picking" @pick="add" @preset="addPreset" />
         <StepDialog
             v-if="current"
             v-model="editing"

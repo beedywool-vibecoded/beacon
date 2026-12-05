@@ -1,7 +1,7 @@
 // Which steps open an editor, and which one is big enough for the full-screen dialog.
 import type { Step, StepType } from '@/lib/steps';
 
-const NO_FIELDS: StepType[] = ['stop', 'read_tag'];
+const NO_FIELDS: StepType[] = ['stop', 'read_tag', 'preset'];
 const BIG: StepType[] = ['if', 'repeat', 'http', 'intent', 'notify', 'popup', 'lights', 'sms', 'shortcut'];
 
 /** A step with nothing to choose is added straight away (Play, Next track, Stop here…). */

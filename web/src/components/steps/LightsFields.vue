@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // The light strip: color, white, brightness or an effect. Beacon sends it over Bluetooth itself,
-// with nothing opening on the screen. A scene from Lights (later) fills the same fields.
-import { computed } from 'vue';
+// with nothing opening on the screen. With Lights connected (Settings → Apps), a scene of the
+// account fills the same fields. Every step that shows something turns the strip on first.
+import { computed, onMounted, ref } from 'vue';
 import M3Slider from '@beedywool/kit/components/M3Slider.vue';
 import M3Select from '@beedywool/kit/components/M3Select.vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import ChoiceGroup from '../ChoiceGroup.vue';
 import { EFFECTS, LIGHT_COLORS, type Step } from '@/lib/steps';
 import { store } from '@/lib/store';
+import { lookToStep, scenes, type SceneLook } from '@/lib/presets';
 
 const s = defineModel<Step>({ required: true });
 defineProps<{ advanced?: boolean }>();
@@ -18,10 +20,36 @@ const MODES = [
 ];
 const effects = computed(() => EFFECTS.map((label, value) => ({ value: String(value), label })));
 const pickable = computed(() => s.value.mode === 'color' || s.value.mode === 'white' || s.value.mode === 'effect');
+
+// Lights' scenes, when connected: picking one copies its look into the step
+const sceneList = ref<{ id: string; name: string; look: SceneLook }[]>([]);
+const scene = ref('');
+onMounted(async () => {
+    const src = scenes();
+    if (!src) return;
+    try {
+        sceneList.value = await src.list();
+    } catch {
+        // Lights didn't answer: the step is made by hand
+    }
+});
+const sceneOptions = computed(() => sceneList.value.map((x) => ({ value: x.id, label: x.name })));
+function useScene(id: string) {
+    scene.value = id;
+    const x = sceneList.value.find((y) => y.id === id);
+    if (x) Object.assign(s.value, lookToStep(x.look));
+}
 </script>
 
 <template>
     <template v-if="!advanced">
+        <M3Select
+            v-if="pickable && sceneOptions.length"
+            :model-value="scene"
+            :options="sceneOptions"
+            label="A scene from Lights"
+            @update:model-value="useScene"
+        />
         <ChoiceGroup v-if="pickable" v-model="s.mode as string" :options="MODES" label="Lights show" />
         <template v-if="s.mode === 'color'">
             <div class="swatches" role="radiogroup" aria-label="Color">
@@ -88,7 +116,7 @@ const pickable = computed(() => s.value.mode === 'color' || s.value.mode === 'wh
         <p class="muted small note">
             {{
                 store.light
-                    ? `Sent to ${store.light.name || store.light.address}.`
+                    ? `Sent to ${store.light.name || store.light.address}, turned on first.`
                     : 'Pick your strip in Settings first.'
             }}
         </p>

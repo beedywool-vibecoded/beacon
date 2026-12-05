@@ -164,6 +164,10 @@ export interface Step {
     white?: number;
     // --- Your apps
     preset?: string;
+    /** The app a step came from ("Your apps", lib/appLinks.ts): its requests follow the connection */
+    src?: string;
+    /** How a step from an app reads and looks ("Parcel: show my parcels"); the native side ignores it */
+    from?: { app: string; label: string; icon: IconName };
     // --- "More options" on every step
     /** Run this step only when these hold (all of them, or any with `whenAny`) */
     when?: Condition[];
@@ -443,9 +447,7 @@ export function entryOf(s: Step): StepEntry {
 }
 
 export function stepIcon(s: Step): IconName {
-    if (s.type === 'flashlight' || s.type === 'shield' || s.type === 'lights' || s.type === 'media')
-        return entryOf(s).icon;
-    return entryOf(s).icon;
+    return s.from?.icon ?? entryOf(s).icon;
 }
 
 // --- Choices shown in the editors ------------------------------------------------------------
@@ -575,6 +577,7 @@ export interface SentenceContext {
 /** The step as one sentence ("Turn on Do Not Disturb", "Lights: warm, 20 %", "Wait 5 seconds"). */
 export function stepSentence(s: Step, ctx: SentenceContext = {}): string {
     if (isGone(s)) return GONE_TEXT;
+    if (s.from?.label) return s.from.label;
     switch (s.type) {
         case 'dnd':
             return `${TOGGLE_VERB[s.mode ?? 'on']} Do Not Disturb`;

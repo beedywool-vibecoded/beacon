@@ -8,7 +8,12 @@ An Android app for NFC tags.
   (an ELK-BLEDOM strip over Bluetooth), apps and links, web requests, Tasker and MacroDroid, popups and
   notifications, Shield. Waits, repeats, conditions (time, days,
   Wi-Fi, battery…), turns (each tap does the next list) and remembered values. Start from a ready-made
-  one. They work even when Beacon is closed.
+  one. They work even when Beacon is closed, and quietly: only their own popups and notifications
+  show (a failed step leaves one notification).
+- **Your apps**: connect your own apps once in Settings → Apps (their address and a token made there)
+  and their steps show under Your apps: Lights scenes, Stability habits, meals and moods, a Cadence
+  playlist, Parcel's parcels, Recur's next payments, Lock's time left, a server's status or restarting
+  one app.
 - **Chores**: tap a chore's tag when it's done; Beacon reminds you when it's due again.
 - **Manage** a named list of your tags. You can copy, erase, set a password, or make a tag read-only.
 

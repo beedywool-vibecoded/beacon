@@ -3,6 +3,7 @@
 // GitHub releases check): nothing of Beacon's is general enough to sit there. Beacon's own tabs:
 //   Access   what Android lets Beacon do (NFC, notifications, alarms…, and what some steps need)
 //   Devices  the light strip and Shield
+//   Apps     the owner's apps whose steps show under "Your apps" (address and token)
 //   Data     the backup file, remembered values, the run log
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Icon, { type IconName } from '@beedywool/kit/components/Icon.vue';
@@ -12,6 +13,8 @@ import { toast } from '@beedywool/kit/lib/ui';
 import { confirmAction } from '@beedywool/kit/lib/confirm';
 import { BeaconNfc, type PermissionName, type Permissions } from '@/lib/nfc';
 import LightCard from '@/components/LightCard.vue';
+import AppLinksCard from '@/components/AppLinksCard.vue';
+import { links, restoreLinks } from '@/lib/appStore';
 import { NEED_TEXT } from '@/lib/steps';
 import { nfc, readNfcState } from '@/lib/nfcState';
 import { backupName, makeBackup, parseBackup } from '@/lib/backup';
@@ -20,6 +23,7 @@ import { clearRuns, clearVars, restoreBackup, store } from '@/lib/store';
 const TABS: SettingsTab[] = [
     { id: 'access', label: 'Access', icon: 'key' },
     { id: 'devices', label: 'Devices', icon: 'devices' },
+    { id: 'apps', label: 'Apps', icon: 'yourApps' },
     { id: 'data', label: 'Data', icon: 'backup' },
 ];
 
@@ -79,7 +83,11 @@ const busy = ref(false);
 async function exportBackup() {
     busy.value = true;
     try {
-        const text = JSON.stringify(makeBackup(store.tags, store.automations, store.chores), null, 2);
+        const text = JSON.stringify(
+            makeBackup(store.tags, store.automations, store.chores, new Date(), { ...links }),
+            null,
+            2
+        );
         const { saved } = await BeaconNfc.saveFile({ name: backupName(), text });
         if (saved) toast('Backup saved.');
     } catch {
@@ -102,6 +110,7 @@ async function importBackup() {
         );
         if (!ok) return;
         await restoreBackup(backup);
+        if (backup.apps && Object.keys(backup.apps).length) await restoreLinks(backup.apps);
         toast('Backup restored.');
     } catch (e) {
         toast(e instanceof Error ? e.message : 'This file could not be read.', true);
@@ -210,6 +219,10 @@ const shieldText = computed(() => {
                     </section>
                 </div>
             </div>
+        </template>
+
+        <template #tab-apps>
+            <AppLinksCard />
         </template>
 
         <template #tab-data>

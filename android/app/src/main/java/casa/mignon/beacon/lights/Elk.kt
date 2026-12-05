@@ -44,18 +44,28 @@ object Elk {
     }
 
     /**
-     * What a lights step sends, in order: power first when it turns on or off, then the look, then the
-     * brightness (Lights' framesFor).
+     * What a lights step sends, in order: power first (every step that shows something turns the strip
+     * on, even when it was off), then the look, then the brightness (Lights' framesFor).
      */
     fun framesFor(mode: String, color: String, level: Int, white: Int, effect: Int, speed: Int): List<ByteArray> = when (mode) {
         "off" -> listOf(power(false))
         "on" -> listOf(power(true))
         "color" -> listOf(power(true), color(color), brightness(level))
         "white" -> listOf(power(true), color(whiteHex(white)), brightness(level))
-        "brightness" -> listOf(brightness(level))
+        "brightness" -> listOf(power(true), brightness(level))
         "effect" -> listOf(power(true), effect(effect), speed(speed), brightness(level))
         else -> listOf(power(true))
     }
+
+    /**
+     * The pause after a frame, before the next one in the same connection. A strip that was off takes
+     * a moment to wake after "power on" and drops what comes right behind it (seen on an ELK-BLEDOM:
+     * a color step alone did nothing while off), so the look waits for it.
+     */
+    fun pauseAfter(frame: ByteArray, noResponse: Boolean): Long =
+        if (frame.contentEquals(power(true))) POWER_ON_PAUSE_MS else if (noResponse) 60 else 0
+
+    const val POWER_ON_PAUSE_MS = 400L
 
     private val KEY = intArrayOf(42, 127, 193, 148, 51, 222, 69, 224, 139, 17, 92, 166, 9, 242, 125, 184)
 

@@ -6,17 +6,27 @@ import M3Dialog from '@beedywool/kit/components/M3Dialog.vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import IconChip from '../IconChip.vue';
 import { CATEGORIES, STEP_ENTRIES, type Category, type StepEntry } from '@/lib/steps';
-import { hasPresetSources } from '@/lib/presets';
+import ShapeLoader from '@beedywool/kit/components/ShapeLoader.vue';
+import { hasPresetSources, listPresets, type Preset } from '@/lib/presets';
 
 const open = defineModel<boolean>({ required: true });
-const emit = defineEmits<{ pick: [e: StepEntry] }>();
+const emit = defineEmits<{ pick: [e: StepEntry]; preset: [p: Preset] }>();
 
 const query = ref('');
 const cat = ref<Category | 'all'>('all');
+// Your apps: asked from the connected apps each time the picker opens (their lists change there)
+const presets = ref<Preset[]>([]);
+const loadingPresets = ref(false);
 watch(open, (v) => {
     if (v) {
         query.value = '';
         cat.value = 'all';
+        if (hasPresetSources()) {
+            loadingPresets.value = true;
+            void listPresets()
+                .then((l) => (presets.value = l))
+                .finally(() => (loadingPresets.value = false));
+        }
     }
 });
 
@@ -29,9 +39,20 @@ const sections = computed(() => {
             entries: STEP_ENTRIES.filter(
                 (e) => e.cat === c.id && (!q || norm(`${e.label} ${e.words ?? ''} ${c.label}`).includes(q))
             ),
+            presets:
+                c.id === 'yourApps'
+                    ? presets.value.filter((p) => !q || norm(`${p.label} ${p.source} ${c.label}`).includes(q))
+                    : [],
         }))
-        .filter((c) => c.entries.length || (c.id === 'yourApps' && cat.value === 'yourApps'));
+        .filter(
+            (c) =>
+                c.entries.length ||
+                c.presets.length ||
+                (c.id === 'yourApps' && (cat.value === 'yourApps' || (loadingPresets.value && !q)))
+        );
 });
+// "Cadence: play ‘Morning’" → "Play ‘Morning’": the section says the app already
+const short = (p: Preset) => p.label.replace(/^[^:]+:\s*/, '').replace(/^./, (c) => c.toUpperCase());
 const chips = [{ id: 'all' as const, label: 'All', icon: 'apps' as const }, ...CATEGORIES];
 </script>
 
@@ -71,7 +92,26 @@ const chips = [{ id: 'all' as const, label: 'All', icon: 'apps' as const }, ...C
                         <span class="lbl">{{ e.label }}</span>
                     </button>
                 </div>
-                <p v-else-if="!hasPresetSources()" class="muted small none">Steps from your own apps come here.</p>
+                <div v-else-if="c.presets.length" class="grid">
+                    <button
+                        v-for="p in c.presets"
+                        :key="p.id"
+                        v-tip="p.label"
+                        type="button"
+                        class="tile st"
+                        :aria-label="p.label"
+                        @click="emit('preset', p)"
+                    >
+                        <IconChip :name="p.icon" :size="48" />
+                        <span class="lbl">{{ short(p) }}</span>
+                        <span class="muted small src">{{ p.source }}</span>
+                    </button>
+                </div>
+                <div v-else-if="loadingPresets" class="none"><ShapeLoader small label="Loading your apps" /></div>
+                <p v-else-if="!hasPresetSources()" class="muted small none">
+                    Connect your apps in Settings, Apps: their steps come here.
+                </p>
+                <p v-else class="muted small none">Your apps have nothing to offer here, or they did not answer.</p>
             </section>
             <p v-if="!sections.length" class="muted none">No step matches.</p>
         </div>
@@ -151,5 +191,13 @@ const chips = [{ id: 'all' as const, label: 'All', icon: 'apps' as const }, ...C
 }
 .none {
     margin: 0;
+}
+.src {
+    max-width: 100%;
+    margin-top: -4px;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 </style>

@@ -64,6 +64,20 @@ object Notifier {
         c.getSystemService(NotificationManager::class.java).notify("step", id, b.build())
     }
 
+    /** A tag's run where a step failed: one quiet line, tapping opens Beacon where the run log says which. */
+    fun failed(c: Context, automationId: String, name: String, icon: String) {
+        channels(c)
+        val id = automationId.hashCode() and 0x3fffffff
+        val n = builder(c, STEPS)
+            .setSmallIcon(smallIcon(c, icon))
+            .setContentTitle(name)
+            .setContentText("A step failed. Tap to see which.")
+            .setContentIntent(openApp(c, "/automations?log=$automationId", id))
+            .setAutoCancel(true)
+            .build()
+        c.getSystemService(NotificationManager::class.java).notify("failed", id, n)
+    }
+
     /** "Run <name>?" with Run and Cancel, for an automation that asks first. */
     fun confirm(c: Context, id: Int, name: String, icon: String, payload: String) {
         channels(c)
