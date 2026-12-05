@@ -151,17 +151,30 @@ class AlarmPlanTest {
         assertNull(AlarmPlan.sunriseStart(a, n.copy(snooze = true)))
     }
 
-    @Test fun volumeRampsOverAMinute() {
-        assertEquals(0.05f, AlarmPlan.rampVolume(0), 0.001f)
-        assertTrue(AlarmPlan.rampVolume(30_000) in 0.2f..0.4f)
-        assertEquals(1f, AlarmPlan.rampVolume(60_000), 0.001f)
-        assertEquals(1f, AlarmPlan.rampVolume(600_000), 0.001f)
+    @Test fun volumeRisesFromItsStartToItsEnd() {
+        val a = alarm().copy(volStart = 20, volEnd = 80, rampSec = 120)
+        assertEquals(AlarmPlan.loudness(0.2f), AlarmPlan.rampVolume(0, a), 0.0001f)
+        assertEquals(AlarmPlan.loudness(0.5f), AlarmPlan.rampVolume(60_000, a), 0.0001f)
+        assertEquals(AlarmPlan.loudness(0.8f), AlarmPlan.rampVolume(120_000, a), 0.0001f)
+        assertEquals(AlarmPlan.loudness(0.8f), AlarmPlan.rampVolume(999_000, a), 0.0001f)
+        assertTrue(AlarmPlan.rising(119_000, a))
+        assertFalse(AlarmPlan.rising(120_000, a))
+        // No rise: the end volume at once
+        assertEquals(AlarmPlan.loudness(0.8f), AlarmPlan.rampVolume(0, a.copy(rampSec = 0)), 0.0001f)
+    }
+
+    @Test fun loudnessIsEvenToTheEar() {
+        assertEquals(0f, AlarmPlan.loudness(0f), 0f)
+        assertEquals(1f, AlarmPlan.loudness(1f), 0.0001f)
+        assertEquals(0.1f, AlarmPlan.loudness(0.5f), 0.0001f)
+        assertEquals(0.01f, AlarmPlan.loudness(0.0001f), 0.001f)
     }
 
     @Test fun jsonRoundTrips() {
         val list = AlarmPlan.parse(
             """[{"id":"a","name":"Work","time":"06:45","days":[5,1,1,9],"enabled":true,"armed":5,"tagUid":"04:A2","tagName":"Kitchen",
-               "sound":"content://x","soundName":"Bells","vibrate":false,"sunrise":true,"sunriseMin":20},{"name":"no id"}]""",
+               "sound":"content://x","soundName":"Bells","vibrate":false,"sunrise":true,"sunriseMin":20,
+               "volStart":90,"volEnd":60,"rampSec":5000},{"name":"no id"}]""",
         )
         assertEquals(1, list.size)
         val a = list[0]
@@ -169,6 +182,12 @@ class AlarmPlanTest {
         assertEquals("06:45", a.time)
         assertFalse(a.vibrate)
         assertEquals(20, a.sunriseMin)
+        // The start never above the end, the rise at most 10 minutes; missing: 5 % to 100 % over a minute
+        assertEquals(60, a.volStart)
+        assertEquals(60, a.volEnd)
+        assertEquals(600, a.rampSec)
+        val d = AlarmPlan.parse("""[{"id":"b"}]""")[0]
+        assertEquals(listOf(5, 100, 60), listOf(d.volStart, d.volEnd, d.rampSec))
         val st = AlarmState(
             mapOf("a" to 10L), Snooze("a", 10, 20, 30), Ringing("a", 10, 40, 50, true, "ABCDEFGHJKMN"),
         )

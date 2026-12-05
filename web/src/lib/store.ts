@@ -172,6 +172,16 @@ export async function putAlarm(a: Alarm) {
     await saveAlarms();
 }
 
+/** Dragged into place on the Alarms page: the list keeps the person's order. */
+export async function moveAlarm(from: number, to: number) {
+    const l = [...store.alarms];
+    const [a] = l.splice(from, 1);
+    if (!a) return;
+    l.splice(to, 0, a);
+    store.alarms = l;
+    await Preferences.set({ key: ALARMS_KEY, value: JSON.stringify(store.alarms) });
+}
+
 export async function setAlarmOn(id: string, on: boolean) {
     const i = store.alarms.findIndex((x) => x.id === id);
     if (i < 0) return;

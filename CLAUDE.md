@@ -81,9 +81,13 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   editing them needs no new write. **A tag run is silent**: nothing is shown unless the automation's
   own Show steps say something; a failed step leaves one notification ("A step failed. Tap to see
   which.", it opens that automation's run log), never a toast.
-- **Alarms** (`/alarms`, in the hub on a phone): time, repeat days (none: once), a name, the tag
+- **Alarms** (`/alarms`, in the hub on a phone): one column of cards in the person's order (dragged
+  by the handle, `moveAlarm`), each with its name, time, repeat days (none: once), the tag
   that stops it (from the library or scanned now: kept in Tags as "Alarm tag"), a sound from Android's
-  alarm sound picker, vibrate, Lights sunrise (the strip fades from dim warm to bright white over 5–30
+  alarm sound picker, its volume (starts at `volStart` %, rises to `volEnd` % over `rampSec`: shares of
+  the phone's loudest alarm volume; the alarm stream is set to its max while it rings and put back after,
+  `AlarmService.raiseVolume`/`restoreVolume`, kept on disk so a force-stop is undone on the next start;
+  `AlarmPlan.loudness` maps % to gain over 40 dB), vibrate, Lights sunrise (the strip fades from dim warm to bright white over 5–30
   min before; skipped silently with no strip or no Bluetooth). `Alarms.sync` (after every change, on
   app start, from `BootReceiver`) arms **one** `setAlarmClock` (status-bar icon, the time in Quick
   Settings and on the lock screen; its show intent opens `/alarms`) for the next alarm or the snooze,
@@ -94,9 +98,12 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   `AlarmPlan.begin`). Android refuses that start from the background without exact alarms allowed: the
   receiver then posts the ringing notification itself on the `alarms_ring` channel (the phone's alarm
   sound, insistent), and `AlarmActivity` starts the service once it is in front (`AlarmService.ensure`).
-  The service plays the sound as `USAGE_ALARM` (5 % → full over a minute, within the phone's alarm
-  volume), vibrates, and posts the high-priority notification whose full-screen intent opens
-  `AlarmActivity` over the lock screen (Shield's block-screen look). On an unlocked phone in use Android
+  The service plays the sound as `USAGE_ALARM` (the alarm's own rise), vibrates, and posts the high-priority notification whose full-screen intent opens
+  `AlarmActivity` over the lock screen (Shield's block-screen look, Snooze and Stop as 96 dp buttons).
+  Once that screen shows (`AlarmService.screenShown`), the notification moves to the quiet
+  `alarms_quiet` channel without its full-screen intent: it stays in the shade, never over the screen.
+  `AlarmActivity` handles rotation and folding itself (`configChanges`): a rebuilt screen lost its
+  reader mode and the tag did nothing. On an unlocked phone in use Android
   shows that only as a heads-up: with **Show over other apps** allowed (optional, Settings → Access),
   the service also starts `AlarmActivity` directly (`takeOver`), so it always fills the screen. **Only the tag stops it**: reader
   mode in `AlarmActivity` (UID match; another tag says "Not this tag."; the tag's own automation still

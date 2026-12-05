@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Alarms: each card shows its time, when it repeats and when it rings next, with a switch. Only
-// its tag stops a ringing alarm (the ringing screen is native: android/…/alarms/AlarmActivity).
+// Alarms: each card shows its name, time, when it repeats and when it rings next, with a switch.
+// One column in the person's order, dragged by the handle. Only its tag stops a ringing alarm (the
+// ringing screen is native: android/…/alarms/AlarmActivity).
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import AppMark from '@beedywool/kit/components/AppMark.vue';
@@ -14,7 +15,7 @@ import NfcNotice from '@/components/NfcNotice.vue';
 import Collapse from '@beedywool/kit/components/Collapse.vue';
 import { BeaconNfc } from '@/lib/nfc';
 import { clock24, dayClock, isOn, newAlarm, nextOf, nextRing, repeatText, ringsIn, type Alarm } from '@/lib/alarms';
-import { putAlarm, refreshNative, removeAlarm, setAlarmOn, store } from '@/lib/store';
+import { moveAlarm, putAlarm, refreshNative, removeAlarm, setAlarmOn, store } from '@/lib/store';
 
 const editing = ref(false);
 const current = ref<Alarm>(newAlarm());
@@ -71,25 +72,65 @@ async function allowExact() {
 }
 
 const list = computed(() =>
-    [...store.alarms]
-        .sort((a, b) => a.time.localeCompare(b.time))
-        .map((a) => {
-            const st = store.alarmState;
-            const on = isOn(a, st, now.value);
-            const snoozed = st.snooze?.id === a.id && st.snooze.until > now.value ? st.snooze.until : null;
-            const at = nextRing(a, st.rang[a.id], now.value);
-            // Ringing now: only its tag stops it, so nothing here changes it
-            const ringing = st.ringing?.id === a.id;
-            const line = ringing
-                ? `Ringing: scan ${a.tagName || 'its tag'} to stop`
-                : snoozed
-                  ? `Snoozed until ${clock(snoozed)}`
-                  : on && at !== null
-                    ? ringsIn(at, now.value)
-                    : 'Off';
-            return { a, on: on || ringing || !!snoozed, line, ringing };
-        })
+    store.alarms.map((a) => {
+        const st = store.alarmState;
+        const on = isOn(a, st, now.value);
+        const snoozed = st.snooze?.id === a.id && st.snooze.until > now.value ? st.snooze.until : null;
+        const at = nextRing(a, st.rang[a.id], now.value);
+        // Ringing now: only its tag stops it, so nothing here changes it
+        const ringing = st.ringing?.id === a.id;
+        const line = ringing
+            ? `Ringing: scan ${a.tagName || 'its tag'} to stop`
+            : snoozed
+              ? `Snoozed until ${clock(snoozed)}`
+              : on && at !== null
+                ? ringsIn(at, now.value)
+                : 'Off';
+        return { a, on: on || ringing || !!snoozed, line, ringing };
+    })
 );
+
+// --- Drag to reorder (as in an automation's steps): only the handle starts it; the page doesn't
+// scroll while a card is held; the held card follows the finger, the ones it passes slide by one
+const wrap = ref<{ $el: HTMLElement }>();
+const drag = ref<{ from: number; to: number; dy: number; h: number } | null>(null);
+let startY = 0;
+let mids: number[] = [];
+function down(i: number, e: PointerEvent) {
+    const cards = [...(wrap.value?.$el.children ?? [])] as HTMLElement[];
+    const r = cards[i]?.getBoundingClientRect();
+    if (!r) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    startY = e.clientY;
+    mids = cards.map((el) => {
+        const b = el.getBoundingClientRect();
+        return b.top + b.height / 2;
+    });
+    drag.value = { from: i, to: i, dy: 0, h: r.height + 12 };
+}
+function move(e: PointerEvent) {
+    const d = drag.value;
+    if (!d) return;
+    d.dy = e.clientY - startY;
+    const y = mids[d.from]! + d.dy;
+    let to = d.from;
+    while (to < mids.length - 1 && y > mids[to + 1]!) to++;
+    while (to > 0 && y < mids[to - 1]!) to--;
+    d.to = to;
+}
+function up() {
+    const d = drag.value;
+    drag.value = null;
+    if (d && d.from !== d.to) void moveAlarm(d.from, d.to);
+}
+function shift(i: number): string | undefined {
+    const d = drag.value;
+    if (!d) return undefined;
+    if (i === d.from) return `translateY(${d.dy}px)`;
+    if (d.from < d.to && i > d.from && i <= d.to) return `translateY(${-d.h}px)`;
+    if (d.from > d.to && i < d.from && i >= d.to) return `translateY(${d.h}px)`;
+    return 'translateY(0)';
+}
 const next = computed(() => nextOf(store.alarms, store.alarmState, now.value));
 
 function create() {
@@ -171,25 +212,45 @@ const menu = (a: Alarm, ringing: boolean) => [
             </button>
         </section>
 
-        <TransitionGroup v-else tag="div" name="list" class="card-grid list-wrap">
+        <TransitionGroup
+            v-else
+            ref="wrap"
+            tag="div"
+            name="list"
+            class="alarm-list list-wrap"
+            :class="{ dragging: !!drag }"
+        >
             <section
-                v-for="{ a, on, line, ringing } in list"
+                v-for="({ a, on, line, ringing }, i) in list"
                 :key="a.id"
                 class="card alarm rise-in"
-                :class="{ off: !on }"
+                :class="{ off: !on, held: drag?.from === i }"
+                :style="{ transform: shift(i) }"
             >
+                <button
+                    v-if="list.length > 1"
+                    v-tip="'Drag to move'"
+                    type="button"
+                    class="handle"
+                    aria-label="Drag to move"
+                    @pointerdown.prevent="down(i, $event)"
+                    @pointermove="move"
+                    @pointerup="up"
+                    @pointercancel="up"
+                >
+                    <Icon name="drag" :size="20" />
+                </button>
                 <div class="top">
                     <button
                         type="button"
                         class="open"
-                        :aria-label="`Edit the ${a.time} alarm`"
+                        :aria-label="a.name ? `Edit ${a.name}` : `Edit the ${a.time} alarm`"
                         :disabled="ringing"
                         @click="edit(a)"
                     >
+                        <span v-if="a.name" class="name ellipsis">{{ a.name }}</span>
                         <span class="time">{{ a.time }}</span>
-                        <span class="muted small ellipsis">{{
-                            a.name ? `${repeatText(a.days)} · ${a.name}` : repeatText(a.days)
-                        }}</span>
+                        <span class="muted small ellipsis">{{ repeatText(a.days) }}</span>
                     </button>
                     <M3Switch
                         :model-value="on"
@@ -251,11 +312,53 @@ const menu = (a: Alarm, ringing: boolean) => [
 .ring .btn {
     margin-inline-start: auto;
 }
-/* Every card the same anatomy (time and repeat, switch; one line, the tag, the menu) */
+/* One column in the person's order (dragged by the handle), the cards' usual 12 px apart */
+.alarm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 720px;
+}
+.dragging > * {
+    transition: transform 0.2s var(--ease);
+}
+.dragging > .held {
+    z-index: 2;
+    transition: none;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+/* Every card the same anatomy (name, time and repeat, switch; one line, the tag, the menu), the
+   handle at its left edge, the whole height */
 .alarm {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+.alarm:has(.handle) {
+    padding-inline-start: 44px;
+}
+.handle {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border: none;
+    background: none;
+    color: var(--on-sv);
+    cursor: grab;
+    touch-action: none;
+}
+.held .handle {
+    cursor: grabbing;
+}
+.name {
+    max-width: 100%;
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--on-surface);
 }
 .top {
     display: flex;

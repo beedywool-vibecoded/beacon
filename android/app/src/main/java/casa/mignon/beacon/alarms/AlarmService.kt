@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -45,14 +46,17 @@ class AlarmService : Service() {
     private var vibrator: Vibrator? = null
     private var focus: AudioFocusRequest? = null
     private var ringing: Ringing? = null
+    private var alarm: Alarm? = null
 
     private val tick = object : Runnable {
         override fun run() {
             val r = ringing ?: return
             val now = System.currentTimeMillis()
-            runCatching { player?.setVolume(AlarmPlan.rampVolume(now - r.since), AlarmPlan.rampVolume(now - r.since)) }
+            val a = alarm
+            val v = if (a != null) AlarmPlan.rampVolume(now - r.since, a) else 1f
+            runCatching { player?.setVolume(v, v) }
             if (AlarmPlan.rungFor(r, now) >= AlarmPlan.MAX_RING_MS) return finishRinging(timedOut = true)
-            main.postDelayed(this, if (now - r.since < AlarmPlan.RAMP_MS) 500L else 5000L)
+            main.postDelayed(this, if (a != null && AlarmPlan.rising(now - r.since, a)) 250L else 5000L)
         }
     }
 
@@ -71,14 +75,20 @@ class AlarmService : Service() {
 
     private fun resume(r: Ringing) {
         val alarm = Alarms.find(this, r.id)
-        foreground(r)
+        this.alarm = alarm
         if (ringing == null) {
+            // The ringing screen opened at once over a phone in use: the notification needs no pop-up
+            if (takeOver(this) && unlockedInUse(this)) shown = true
+            foreground(r)
             ringing = r
-            takeOver(this)
+            raiseVolume(this)
             // No sound could be played at all: the ringing channel's sound, over and over, instead
             if (!play(alarm)) fallback(this, r)
             if (alarm?.vibrate != false) vibrate()
-        } else ringing = r
+        } else {
+            foreground(r)
+            ringing = r
+        }
         main.removeCallbacks(tick)
         main.post(tick)
         changed()
@@ -105,11 +115,16 @@ class AlarmService : Service() {
         }
     }
 
+    /**
+     * The ringing notification. Android wants one while the service runs; while the ringing screen
+     * shows (or has shown) it waits in the shade on a quiet channel, never over the screen. Before
+     * that, the loud channel and the full-screen intent wake the phone and open the screen.
+     */
     private fun notification(r: Ringing): Notification {
         channel(this)
         val alarm = Alarms.find(this, r.id)
         val screen = screenIntent(this)
-        val b = Notification.Builder(this, CHANNEL)
+        val b = Notification.Builder(this, if (shown) QUIET_CHANNEL else CHANNEL)
             .setSmallIcon(Notifier.smallIcon(this, "alarm"))
             .setContentTitle(alarm?.name?.ifEmpty { null } ?: "Alarm")
             .setContentText(scanLine(alarm))
@@ -119,7 +134,7 @@ class AlarmService : Service() {
             .setWhen(r.slot)
             .setShowWhen(true)
             .setContentIntent(screen)
-            .setFullScreenIntent(screen, true)
+        if (!shown) b.setFullScreenIntent(screen, true)
         if (AlarmPlan.canSnooze(r)) {
             val sn = PendingIntent.getService(this, 1, Intent(this, AlarmService::class.java).setAction(ACTION_SNOOZE), PendingIntent.FLAG_IMMUTABLE)
             b.addAction(Notification.Action.Builder(null as Icon?, "Snooze 10 min", sn).build())
@@ -145,7 +160,8 @@ class AlarmService : Service() {
                 p.setDataSource(this, uri)
                 p.isLooping = true
                 p.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
-                p.setVolume(AlarmPlan.rampVolume(0), AlarmPlan.rampVolume(0))
+                val v = if (alarm != null) AlarmPlan.rampVolume(0, alarm) else 1f
+                p.setVolume(v, v)
                 p.prepare()
                 p.start()
                 player = p
@@ -176,6 +192,7 @@ class AlarmService : Service() {
         vibrator = null
         focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
         focus = null
+        restoreVolume(this)
     }
 
     private fun snooze() {
@@ -195,6 +212,7 @@ class AlarmService : Service() {
     private fun end() {
         quiet()
         ringing = null
+        shown = false
         Alarms.sync(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -204,10 +222,12 @@ class AlarmService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = true
+        instance = this
     }
 
     override fun onDestroy() {
         running = false
+        instance = null
         quiet()
         super.onDestroy()
     }
@@ -217,6 +237,9 @@ class AlarmService : Service() {
         private const val NOTIFICATION_ID = 7100
         /** Rings without the service (Android refused to start it): sound and vibration on the channel */
         const val FALLBACK_CHANNEL = "alarms_ring"
+        /** The ringing notification once the ringing screen has shown: in the shade only, no pop-up */
+        const val QUIET_CHANNEL = "alarms_quiet"
+        private const val VOLUME_PREFS = "beacon.alarmVolume"
         private const val ACTION_RING = "casa.mignon.beacon.alarm.RING"
         private const val ACTION_SNOOZE = "casa.mignon.beacon.alarm.SNOOZE"
         private const val ACTION_STOP = "casa.mignon.beacon.alarm.STOP"
@@ -226,6 +249,40 @@ class AlarmService : Service() {
 
         /** The ringing screen listens: the alarm stopped or snoozed somewhere else (a tag, the notification) */
         @Volatile var onChange: (() -> Unit)? = null
+
+        @Volatile private var instance: AlarmService? = null
+        /** The ringing screen has shown for this ringing: the notification stays quiet */
+        @Volatile private var shown = false
+
+        /** The ringing screen is in front: the notification leaves the screen for the shade */
+        fun screenShown() {
+            if (shown) return
+            shown = true
+            val s = instance ?: return
+            Handler(Looper.getMainLooper()).post { s.ringing?.let { runCatching { s.foreground(it) } } }
+        }
+
+        private fun unlockedInUse(c: Context): Boolean =
+            c.getSystemService(PowerManager::class.java).isInteractive && !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+        /**
+         * The alarm stream at its loudest while it rings (the alarm's own start and end volumes are
+         * shares of it), the person's volume kept to put back after. Kept on disk: put back on
+         * Beacon's next start even if it was force-stopped while ringing.
+         */
+        private fun raiseVolume(c: Context) {
+            val am = c.getSystemService(AudioManager::class.java)
+            val prefs = c.getSharedPreferences(VOLUME_PREFS, Context.MODE_PRIVATE)
+            if (!prefs.contains("saved")) prefs.edit().putInt("saved", am.getStreamVolume(AudioManager.STREAM_ALARM)).commit()
+            runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0) }
+        }
+
+        fun restoreVolume(c: Context) {
+            val prefs = c.getSharedPreferences(VOLUME_PREFS, Context.MODE_PRIVATE)
+            if (!prefs.contains("saved")) return
+            runCatching { c.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, prefs.getInt("saved", 0), 0) }
+            prefs.edit().remove("saved").apply()
+        }
 
         private fun changed() {
             Handler(Looper.getMainLooper()).post { onChange?.invoke() }
@@ -237,7 +294,16 @@ class AlarmService : Service() {
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
-            c.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(ch)
+            nm.createNotificationChannel(
+                NotificationChannel(QUIET_CHANNEL, "Alarm ringing (screen open)", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
         }
 
         fun scanLine(a: Alarm?): String = "Scan ${a?.tagName?.ifEmpty { null } ?: "your tag"} to stop."
@@ -260,9 +326,9 @@ class AlarmService : Service() {
          * use (a full-screen notification only shows as a heads-up on an unlocked phone in use). This
          * permission lets an app start an activity from the background. Without it, nothing here.
          */
-        fun takeOver(c: Context) {
-            if (!Settings.canDrawOverlays(c)) return
-            runCatching { c.startActivity(Intent(c, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)) }
+        fun takeOver(c: Context): Boolean {
+            if (!Settings.canDrawOverlays(c)) return false
+            return runCatching { c.startActivity(Intent(c, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)) }.isSuccess
         }
 
         /**
@@ -274,6 +340,8 @@ class AlarmService : Service() {
         fun recover(c: Context): Boolean {
             val r = Alarms.state(c).ringing
             if (running) return r != null
+            // Not ringing: the person's alarm volume back if a ringing was cut short (force-stop)
+            restoreVolume(c)
             if (r == null) {
                 c.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
                 return false

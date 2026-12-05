@@ -26,6 +26,10 @@ export interface Alarm {
     /** The light strip fades up for `sunriseMin` minutes before it rings */
     sunrise: boolean;
     sunriseMin: number;
+    /** It starts at `volStart` % of the phone's loudest alarm volume and rises to `volEnd` % over `rampSec` */
+    volStart: number;
+    volEnd: number;
+    rampSec: number;
 }
 
 /** Native: { rang: { id: slot }, snooze?: { id, slot, until, ringMs }, ringing?: { id, … } } */
@@ -40,6 +44,20 @@ export const ALARM_STATE_KEY = 'beacon.alarmState';
 /** A time missed by up to this still rings (AlarmPlan.GRACE_MS) */
 export const GRACE_MS = 10 * 60_000;
 export const SUNRISE_CHOICES = [5, 10, 15, 20, 30];
+/** How long the volume takes to rise, in seconds (0: the end volume at once) */
+export const RAMP_CHOICES = [0, 30, 60, 120, 300, 600];
+
+/** "30 s", "1 min", "At once" */
+export function rampText(sec: number): string {
+    if (sec <= 0) return 'At once';
+    return sec < 60 ? `${sec} s` : `${Math.round(sec / 60)} min`;
+}
+
+/** The sound row's line: "Starts at 5 %, 100 % after 1 min." */
+export function volumeText(a: Pick<Alarm, 'volStart' | 'volEnd' | 'rampSec'>): string {
+    if (a.rampSec <= 0 || a.volStart === a.volEnd) return `Rings at ${a.volEnd} %.`;
+    return `Starts at ${a.volStart} %, ${a.volEnd} % after ${rampText(a.rampSec)}.`;
+}
 
 export function newAlarm(now = Date.now()): Alarm {
     return {
@@ -56,6 +74,9 @@ export function newAlarm(now = Date.now()): Alarm {
         vibrate: true,
         sunrise: false,
         sunriseMin: 15,
+        volStart: 5,
+        volEnd: 100,
+        rampSec: 60,
     };
 }
 
@@ -165,5 +186,17 @@ export function readAlarm(v: unknown): Alarm | null {
         vibrate: o.vibrate !== false,
         sunrise: o.sunrise === true,
         sunriseMin: typeof o.sunriseMin === 'number' ? Math.min(60, Math.max(1, Math.round(o.sunriseMin))) : 15,
+        ...readVolume(o),
+    };
+}
+
+/** Same bounds as AlarmPlan.parse: the end 10–100 %, the start 0 % up to the end, the rise at most 10 min */
+function readVolume(o: Record<string, unknown>): Pick<Alarm, 'volStart' | 'volEnd' | 'rampSec'> {
+    const n = (k: string, d: number) => (typeof o[k] === 'number' ? Math.round(o[k] as number) : d);
+    const volEnd = Math.min(100, Math.max(10, n('volEnd', 100)));
+    return {
+        volEnd,
+        volStart: Math.min(volEnd, Math.max(0, n('volStart', 5))),
+        rampSec: Math.min(600, Math.max(0, n('rampSec', 60))),
     };
 }

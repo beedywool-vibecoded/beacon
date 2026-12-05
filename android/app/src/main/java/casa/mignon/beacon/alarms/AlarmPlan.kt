@@ -33,6 +33,10 @@ data class Alarm(
     /** The light strip fades up for [sunriseMin] minutes before it rings */
     val sunrise: Boolean,
     val sunriseMin: Int,
+    /** The volume it starts at and rises to, in % of the phone's loudest alarm volume, over [rampSec] */
+    val volStart: Int = 5,
+    val volEnd: Int = 100,
+    val rampSec: Int = 60,
 )
 
 /** A snooze waiting: the alarm rings again at [until]; [ringMs] is how long it had rung before. */
@@ -65,8 +69,6 @@ object AlarmPlan {
     const val MAX_RING_MS = 60 * 60_000L
     /** A time missed by up to this (phone off, a late alarm) still rings; older ones are skipped */
     const val GRACE_MS = 10 * 60_000L
-    /** Volume from quiet to full over about a minute */
-    const val RAMP_MS = 60_000L
     /** Sunrise: one step every 30 s (each a short Bluetooth write) */
     const val SUNRISE_STEP_MS = 30_000L
     /** No letters that look alike (I and L and 1, O and Q and 0) */
@@ -97,6 +99,9 @@ object AlarmPlan {
                 vibrate = o.optBoolean("vibrate", true),
                 sunrise = o.optBoolean("sunrise", false),
                 sunriseMin = o.optInt("sunriseMin", 15).coerceIn(1, 60),
+                volEnd = o.optInt("volEnd", 100).coerceIn(10, 100),
+                volStart = o.optInt("volStart", 5).coerceIn(0, o.optInt("volEnd", 100).coerceIn(10, 100)),
+                rampSec = o.optInt("rampSec", 60).coerceIn(0, 600),
             )
         }
     }
@@ -225,11 +230,22 @@ object AlarmPlan {
 
     // --- While it rings ----------------------------------------------------------------------
 
-    /** Player volume at [elapsed] ms of ringing: from 5 % to full over [RAMP_MS]. */
-    fun rampVolume(elapsed: Long): Float {
-        val f = (elapsed.toFloat() / RAMP_MS).coerceIn(0f, 1f)
-        return 0.05f + 0.95f * f * f
+    /**
+     * Player volume at [elapsed] ms of ringing, the alarm stream at its loudest: from [Alarm.volStart] %
+     * to [Alarm.volEnd] % over [Alarm.rampSec], even steps to the ear (a 40 dB range, so 50 % sounds
+     * half as loud as 100 %, not barely quieter).
+     */
+    fun rampVolume(elapsed: Long, a: Alarm): Float {
+        val ramp = a.rampSec * 1000L
+        val f = if (ramp <= 0) 1f else (elapsed.toFloat() / ramp).coerceIn(0f, 1f)
+        return loudness((a.volStart + (a.volEnd - a.volStart) * f) / 100f)
     }
+
+    /** [p] 0…1 of the loudest, to the player's linear gain: 0 is silent, then -40 dB … 0 dB */
+    fun loudness(p: Float): Float = if (p <= 0f) 0f else Math.pow(10.0, (p.coerceAtMost(1f) - 1.0) * 2.0).toFloat()
+
+    /** Still rising (the volume is updated often), or at its end (rarely) */
+    fun rising(elapsed: Long, a: Alarm): Boolean = elapsed < a.rampSec * 1000L
 
     fun canSnooze(r: Ringing): Boolean = !r.snoozed
 

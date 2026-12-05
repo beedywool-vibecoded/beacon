@@ -129,12 +129,12 @@ class AlarmActivity : ComponentActivity() {
         name = text(22f, 500, pal.onSurface)
         scan = text(15f, 400, pal.onSv)
         note = text(15f, 500, pal.primary).apply { alpha = 0f; text = " " }
-        snooze = pill("Snooze 10 min", "snooze", pal.secc, pal.onSecc).apply { setOnClickListener { snoozeNow() } }
-        stop = pill("Stop", "stop", pal.primary, pal.onPrimary).apply {
+        snooze = pill("Snooze 10 min", "snooze", pal.secc, pal.onSecc, big = true).apply { setOnClickListener { snoozeNow() } }
+        stop = pill("Stop", "stop", pal.primary, pal.onPrimary, big = true).apply {
             visibility = View.GONE
             setOnClickListener { if (canStopPlain()) stopNow() }
         }
-        val lost = pill("Lost the tag?", "tagLost", 0, pal.primary).apply { setOnClickListener { showCode() } }
+        val lost = pill("Lost the tag?", "tagLost", 0, pal.primary, mid = true).apply { setOnClickListener { showCode() } }
 
         // The shape's 100-unit box is 152 dp (the view adds room for the lobes)
         val side = (dp(152f) * MorphShapeView.BOX / 100f).toInt()
@@ -148,9 +148,11 @@ class AlarmActivity : ComponentActivity() {
             addView(name, wrap(4f))
             addView(scan, wrap(8f))
             addView(note, wrap(8f))
-            addView(snooze, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(48f)).apply { topMargin = dpi(24f) })
-            addView(stop, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(48f)).apply { topMargin = dpi(8f) })
-            addView(lost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(48f)).apply { topMargin = dpi(8f) })
+            // Big buttons for a hand barely awake: the width of the column (at most 360 dp), 96 dp tall
+            val bw = bigWidth()
+            addView(snooze, LinearLayout.LayoutParams(bw, dpi(96f)).apply { topMargin = dpi(32f) })
+            addView(stop, LinearLayout.LayoutParams(bw, dpi(96f)).apply { topMargin = dpi(12f) })
+            addView(lost, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dpi(56f)).apply { topMargin = dpi(12f) })
         }
         setContentView(FrameLayout(this).apply {
             clipChildren = false
@@ -170,23 +172,56 @@ class AlarmActivity : ComponentActivity() {
     private fun wrap(top: Float) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         .apply { topMargin = dpi(top) }
 
-    private fun icon(key: String, color: Int): Drawable? = Glyph.bitmap(this, key, dpi(18f), color, filled = false)?.let { BitmapDrawable(resources, it) }
+    private fun icon(key: String, color: Int, size: Float = 18f): Drawable? = Glyph.bitmap(this, key, dpi(size), color, filled = false)?.let { BitmapDrawable(resources, it) }
 
-    /** A kit button: 48 dp tall, full pill (no fill: a text button), an 18 dp icon 8 dp before the words */
-    private fun pill(label: String, glyph: String, fill: Int, ink: Int) = Button(this).apply {
+    /**
+     * A kit button, full pill (no fill: a text button). Normal: 48 dp tall, 15 sp, an 18 dp icon.
+     * [big] (the ringing screen's Snooze and Stop, M3 Expressive's extra-large): 24 sp, a 32 dp icon,
+     * centred. [mid]: 18 sp, a 24 dp icon.
+     */
+    private fun pill(label: String, glyph: String, fill: Int, ink: Int, big: Boolean = false, mid: Boolean = false) = Button(this).apply {
         text = label
         isAllCaps = false
         setTextColor(ink)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (big) 24f else if (mid) 18f else 15f)
         typeface = KitFont.of(context, 500)
-        background = if (fill != 0) GradientDrawable().apply { cornerRadius = dp(24f); setColor(fill) } else null
+        background = if (fill != 0) GradientDrawable().apply { cornerRadius = dp(if (big) 48f else 24f); setColor(fill) } else null
         stateListAnimator = null
-        val ic = icon(glyph, ink)
-        val s = dpi(18f)
+        val size = if (big) 32f else if (mid) 24f else 18f
+        val ic = icon(glyph, ink, size)
+        val s = dpi(size)
         ic?.setBounds(0, 0, s, s)
         setCompoundDrawables(ic, null, null, null)
-        compoundDrawablePadding = dpi(8f)
-        setPadding(dpi(if (fill != 0) 20f else 16f), 0, dpi(24f), 0)
+        compoundDrawablePadding = dpi(if (big) 12f else 8f)
+        if (big) centre(this, s) else setPadding(dpi(if (fill != 0) 20f else 16f), 0, dpi(24f), 0)
+    }
+
+    /** The big buttons' width: the column's (24 dp each side), at most 360 dp */
+    private fun bigWidth() = minOf(resources.displayMetrics.widthPixels - dpi(48f), dpi(360f))
+
+    /** Icon and words centred together in a big button (a compound icon sits at the padding) */
+    private fun centre(b: Button, icon: Int = dpi(32f)) {
+        val words = b.paint.measureText(b.text.toString())
+        val side = ((bigWidth() - words - icon - dpi(12f)) / 2).toInt().coerceAtLeast(dpi(24f))
+        b.setPadding(side, 0, side, 0)
+    }
+
+    /**
+     * Turned or folded: the screen stays (a rebuilt screen lost its tag reader, so the tag did
+     * nothing: the manifest keeps it through these changes), the big buttons fit the new width.
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        for (b in listOf(snooze, stop)) {
+            b.layoutParams = b.layoutParams.apply { width = bigWidth() }
+            centre(b)
+        }
+    }
+
+    /** The reader once more when the screen gets the focus back (a dialog, the shade, a turn) */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ringing() != null) readerOn()
     }
 
     // --- State ------------------------------------------------------------------------------
@@ -396,6 +431,8 @@ class AlarmActivity : ComponentActivity() {
         AlarmService.onChange = { if (ringing() == null) finish() else refresh() }
         if (ringing() == null) return finish()
         AlarmService.ensure(this)
+        // On screen: the ringing notification leaves for the shade (no pop-up over this screen)
+        AlarmService.screenShown()
         refresh()
         main.removeCallbacks(tick)
         main.postDelayed(tick, 1000)

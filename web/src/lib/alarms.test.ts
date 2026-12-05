@@ -11,6 +11,7 @@ import {
     readAlarm,
     repeatText,
     ringsIn,
+    volumeText,
     type Alarm,
 } from './alarms.ts';
 
@@ -104,6 +105,15 @@ test('a stored alarm is read with defaults', () => {
     assert.equal(a.sunriseMin, 60);
     assert.equal(a.vibrate, false);
     assert.equal(a.enabled, true);
+    assert.deepEqual([a.volStart, a.volEnd, a.rampSec], [5, 100, 60]);
+    const v = readAlarm({ id: 'y', volStart: 90, volEnd: 60, rampSec: 5000 })!;
+    assert.deepEqual([v.volStart, v.volEnd, v.rampSec], [60, 60, 600]);
+});
+
+test('the volume line says where it starts and ends', () => {
+    assert.equal(volumeText({ volStart: 5, volEnd: 100, rampSec: 60 }), 'Starts at 5 %, 100 % after 1 min.');
+    assert.equal(volumeText({ volStart: 20, volEnd: 70, rampSec: 30 }), 'Starts at 20 %, 70 % after 30 s.');
+    assert.equal(volumeText({ volStart: 20, volEnd: 70, rampSec: 0 }), 'Rings at 70 %.');
 });
 
 test('times read in English on the 24-hour clock, whatever the phone', () => {

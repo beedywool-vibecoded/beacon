@@ -162,6 +162,7 @@
         <!-- An alarm ringing: full screen over the lock screen, turns the screen on (AlarmActivity) -->
         <activity
             android:name=".alarms.AlarmActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"

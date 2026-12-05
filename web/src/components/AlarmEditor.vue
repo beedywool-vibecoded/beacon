@@ -7,10 +7,19 @@ import M3FullscreenDialog from '@beedywool/kit/components/M3FullscreenDialog.vue
 import M3Select from '@beedywool/kit/components/M3Select.vue';
 import M3Reveal from '@beedywool/kit/components/M3Reveal.vue';
 import SwitchRow from '@beedywool/kit/components/SwitchRow.vue';
+import M3Slider from '@beedywool/kit/components/M3Slider.vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import { toast } from '@beedywool/kit/lib/ui';
 import { confirmAction } from '@beedywool/kit/lib/confirm';
-import { SUNRISE_CHOICES, alarmProblem, repeatText, type Alarm } from '@/lib/alarms';
+import {
+    RAMP_CHOICES,
+    SUNRISE_CHOICES,
+    alarmProblem,
+    rampText,
+    repeatText,
+    volumeText,
+    type Alarm,
+} from '@/lib/alarms';
 import { DAY_CHOICES } from '@/lib/steps';
 import { BeaconNfc } from '@/lib/nfc';
 import { holdTag } from '@/lib/scan';
@@ -87,6 +96,27 @@ const sunriseMin = computed({
     get: () => String(edit.value.sunriseMin),
     set: (v: string) => (edit.value.sunriseMin = Number(v)),
 });
+// The volume: the start never above the end (moving one past the other takes it along)
+const volStart = computed({
+    get: () => edit.value.volStart,
+    set: (v: number) => {
+        edit.value.volStart = v;
+        if (edit.value.volEnd < v) edit.value.volEnd = Math.max(10, v);
+    },
+});
+const volEnd = computed({
+    get: () => edit.value.volEnd,
+    set: (v: number) => {
+        edit.value.volEnd = v;
+        if (edit.value.volStart > v) edit.value.volStart = v;
+    },
+});
+const pct = (v: number) => `${v} %`;
+const rampOptions = RAMP_CHOICES.map((s) => ({ value: String(s), label: rampText(s) }));
+const rampSec = computed({
+    get: () => String(edit.value.rampSec),
+    set: (v: string) => (edit.value.rampSec = Number(v)),
+});
 const problem = computed(() => alarmProblem(edit.value));
 
 function save() {
@@ -112,6 +142,11 @@ async function beforeClose() {
                 <input v-model="edit.time" type="time" required />
             </label>
 
+            <label class="tf">
+                <span class="lbl">Name</span>
+                <input v-model="edit.name" maxlength="40" placeholder="Work, Weekend…" />
+            </label>
+
             <div class="sec-label"><Icon name="repeat" :size="18" /> Repeat: {{ repeatText(edit.days) }}</div>
             <div class="days" role="group" aria-label="Repeat on">
                 <button
@@ -127,11 +162,6 @@ async function beforeClose() {
                 </button>
             </div>
             <p class="muted small note">No day chosen: it rings once.</p>
-
-            <label class="tf">
-                <span class="lbl">Name (optional)</span>
-                <input v-model="edit.name" maxlength="40" placeholder="Work" />
-            </label>
 
             <div class="sec-label"><Icon name="contactless" :size="18" /> Stops with</div>
             <div class="tagrow">
@@ -155,9 +185,23 @@ async function beforeClose() {
                     <Icon name="music" :size="20" />
                     <span class="grow">
                         <span class="t">{{ edit.soundName || 'Phone’s alarm sound' }}</span>
-                        <span class="muted small">Starts quiet, full after a minute.</span>
+                        <span class="muted small">{{ volumeText(edit) }}</span>
                     </span>
                     <button type="button" class="btn btn-text st" @click="pickSound">Change</button>
+                </div>
+                <div class="srow vol">
+                    <div class="vline">
+                        <span id="vol-start" class="t">Starts at</span>
+                        <span class="muted num">{{ pct(volStart) }}</span>
+                    </div>
+                    <M3Slider v-model="volStart" :min="0" :max="100" :step="5" labelledby="vol-start" :format="pct" />
+                    <div class="vline">
+                        <span id="vol-end" class="t">Rises to</span>
+                        <span class="muted num">{{ pct(volEnd) }}</span>
+                    </div>
+                    <M3Slider v-model="volEnd" :min="10" :max="100" :step="5" labelledby="vol-end" :format="pct" />
+                    <M3Select v-model="rampSec" :options="rampOptions" label="Rises over" />
+                    <span class="muted small">100 % is the phone’s loudest alarm volume.</span>
                 </div>
                 <SwitchRow v-model="edit.vibrate" icon="vibrate" label="Vibrate" />
                 <SwitchRow
@@ -240,6 +284,20 @@ async function beforeClose() {
 }
 .srow .grow > * {
     display: block;
+}
+.srow.vol {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 14px 16px 16px;
+}
+.vline {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+.num {
+    font-variant-numeric: tabular-nums;
 }
 .t {
     color: var(--on-surface);
