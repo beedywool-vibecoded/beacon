@@ -10,8 +10,8 @@ import { BeaconNfc } from './lib/nfc';
 
 // The kit's install. Beacon is a Capacitor app on the phone: no service worker or install prompt
 // (`pwa: false`, no App card), no sign-in, and its updates are the GitHub releases' APK, checked from
-// Settings → About. The repository is private, so the check usually ends on "Open releases" (GitHub's
-// sign-in in the browser); a public one would download and install the APK directly.
+// Settings → About. The repository is public: the check downloads the newer APK and opens Android's
+// installer.
 createApp(App)
     .use(router)
     .use(kit, {
@@ -22,6 +22,8 @@ createApp(App)
         theme: THEME,
         pwa: false,
         settings: { auth: false, appCard: false },
+        // A phone app, not a browser: the theme line says what System does
+        text: { themeSaved: 'System follows the phone' },
         updates: githubReleaseUpdater({
             repo: REPO,
             current: appVersion(),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The fields of one record on the Write page, by kind. Edits the record in place.
+// The fields of one record on the Write page, by kind, as one row of the page's linked list (its
+// corners come from the .linked list around it). Edits the record in place.
 import Icon from '@beedywool/kit/components/Icon.vue';
 import AppPicker from './AppPicker.vue';
 import { kindOf, type RecordSpec } from '@/lib/records';
@@ -10,12 +11,12 @@ const emit = defineEmits<{ remove: [] }>();
 </script>
 
 <template>
-    <section class="card rec">
-        <div class="card-head">
-            <Icon :name="kindOf(r.type)?.icon ?? 'info'" />
-            <h2>{{ kindOf(r.type)?.label }}</h2>
-            <span v-if="count > 1" class="muted small">{{ index + 1 }} of {{ count }}</span>
-            <button v-tip="'Remove'" type="button" class="icon-btn" aria-label="Remove" @click="emit('remove')">
+    <div class="rec">
+        <div class="head">
+            <span class="ic"><Icon :name="kindOf(r.type)?.icon ?? 'info'" :size="20" /></span>
+            <span class="t">{{ kindOf(r.type)?.label }}</span>
+            <span v-if="count > 1" class="muted small count">{{ index + 1 }} of {{ count }}</span>
+            <button v-tip="'Remove'" type="button" class="icon-btn st" aria-label="Remove" @click="emit('remove')">
                 <Icon name="close" />
             </button>
         </div>
@@ -42,6 +43,7 @@ const emit = defineEmits<{ remove: [] }>();
                         type="button"
                         role="radio"
                         :aria-checked="r.auth === 'WPA'"
+                        class="st"
                         :class="{ on: r.auth === 'WPA' }"
                         @click="r.auth = 'WPA'"
                     >
@@ -51,6 +53,7 @@ const emit = defineEmits<{ remove: [] }>();
                         type="button"
                         role="radio"
                         :aria-checked="r.auth === 'OPEN'"
+                        class="st"
                         :class="{ on: r.auth === 'OPEN' }"
                         @click="r.auth = 'OPEN'"
                     >
@@ -101,10 +104,49 @@ const emit = defineEmits<{ remove: [] }>();
             </template>
             <p v-if="problem" class="small problem">{{ problem }}</p>
         </div>
-    </section>
+    </div>
 </template>
 
 <style scoped>
+/* A row of a linked list (2 px apart, 20 px outer corners, 6 px between) on the card's --sch; its
+   fields one step up */
+.rec {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px 16px 18px;
+    border-radius: var(--row-radius, 16px);
+    background: var(--sch);
+    --select-bg: var(--schh);
+}
+.rec .tf {
+    background: var(--schh);
+}
+.head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+    margin-right: -8px;
+}
+.ic {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 12px;
+    background: var(--secc);
+    color: var(--on-secc);
+}
+.t {
+    flex: 1;
+    min-width: 0;
+    font-weight: 500;
+}
+.count {
+    white-space: nowrap;
+}
 .fields {
     display: flex;
     flex-direction: column;
@@ -112,6 +154,6 @@ const emit = defineEmits<{ remove: [] }>();
 }
 .problem {
     margin: 0;
-    color: var(--on-sv);
+    color: var(--error);
 }
 </style>

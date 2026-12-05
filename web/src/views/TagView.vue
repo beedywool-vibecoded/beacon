@@ -146,7 +146,7 @@ async function forget() {
 <template>
     <div class="page">
         <div class="page-title">
-            <button v-tip="'Back'" type="button" class="icon-btn back" aria-label="Back" @click="router.push('/')">
+            <button v-tip="'Back'" type="button" class="icon-btn back st" aria-label="Back" @click="router.push('/')">
                 <Icon name="back" />
             </button>
             <div class="titles">
@@ -160,13 +160,13 @@ async function forget() {
                     v-if="saved"
                     v-tip="'Edit'"
                     type="button"
-                    class="icon-btn"
+                    class="icon-btn st"
                     aria-label="Edit"
                     @click="editing = true"
                 >
                     <Icon name="edit" />
                 </button>
-                <button v-else type="button" class="btn btn-filled" @click="editing = true">
+                <button v-else type="button" class="btn btn-filled st" @click="editing = true">
                     <Icon name="plus" :size="18" /> Save
                 </button>
             </div>
@@ -180,34 +180,44 @@ async function forget() {
                     <div class="card-head">
                         <Icon :name="saved ? tagIcon(saved.icon) : 'nfc'" />
                         <h2>On the tag</h2>
+                        <button
+                            v-if="read"
+                            v-tip="'Scan again'"
+                            type="button"
+                            class="icon-btn st end"
+                            aria-label="Scan again"
+                            :disabled="busy"
+                            @click="scanAgain"
+                        >
+                            <Icon name="reset" />
+                        </button>
                     </div>
-                    <div class="glide">
-                        <div v-if="!read" class="empty-line">
-                            <p class="muted">Scan it to see what's on it.</p>
-                            <button type="button" class="btn btn-tonal" :disabled="busy" @click="scanAgain">
-                                <Icon name="contactless" :size="18" /> Scan
-                            </button>
-                        </div>
-                        <div v-else-if="!records.length" class="empty-line">
-                            <p class="muted">Nothing written yet.</p>
-                        </div>
-                        <div v-else>
-                            <div v-for="(r, i) in records" :key="i" class="row">
-                                <Icon :name="r.icon" :size="20" class="muted" />
-                                <div class="grow">
-                                    <div>{{ r.title }}</div>
-                                    <div class="muted small value">{{ r.value }}</div>
+                    <div class="body">
+                        <div class="glide">
+                            <div v-if="!read" class="empty-line">
+                                <p class="muted">Scan it to see what's on it.</p>
+                                <button type="button" class="btn btn-tonal st" :disabled="busy" @click="scanAgain">
+                                    <Icon name="contactless" :size="18" /> Scan
+                                </button>
+                            </div>
+                            <div v-else-if="!records.length" class="empty-line">
+                                <p class="muted">Nothing written yet.</p>
+                            </div>
+                            <div v-else>
+                                <div v-for="(r, i) in records" :key="i" class="row">
+                                    <Icon :name="r.icon" :size="20" class="muted" />
+                                    <div class="grow">
+                                        <div>{{ r.title }}</div>
+                                        <div class="muted small value">{{ r.value }}</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    <div v-if="read && read.writable" class="foot">
-                        <button v-if="canEdit" type="button" class="btn btn-tonal" @click="editAndWrite">
-                            <Icon name="write" :size="18" /> Edit and write
-                        </button>
-                        <button type="button" class="btn btn-text" :disabled="busy" @click="scanAgain">
-                            <Icon name="reset" :size="18" /> Scan again
-                        </button>
+                        <div v-if="read && read.writable && canEdit" class="foot">
+                            <button type="button" class="btn btn-tonal st" @click="editAndWrite">
+                                <Icon name="write" :size="18" /> Edit and write
+                            </button>
+                        </div>
                     </div>
                 </section>
 
@@ -229,10 +239,12 @@ async function forget() {
                         </div>
                     </div>
                     <div class="row">
-                        <div class="grow">
-                            <div>Memory</div>
-                            <div class="muted small">{{ memory }}</div>
-                            <ProgressBar v-if="used !== null" :value="used" label="Memory used" class="bar" />
+                        <div class="grow mem">
+                            <div>
+                                <div>Memory</div>
+                                <div class="muted small">{{ memory }}</div>
+                            </div>
+                            <ProgressBar v-if="used !== null" :value="used" label="Memory used" />
                         </div>
                     </div>
                     <div class="row">
@@ -248,43 +260,50 @@ async function forget() {
                         <Icon name="tune" />
                         <h2>Tools</h2>
                     </div>
-                    <div class="linked tools">
-                        <button type="button" class="tool" :disabled="busy" @click="copy">
-                            <Icon name="copy" :size="20" />
-                            <span class="grow"><span>Copy to another tag</span></span>
-                        </button>
-                        <button type="button" class="tool" :disabled="busy || (read && !read.writable)" @click="erase">
-                            <Icon name="erase" :size="20" />
-                            <span class="grow"><span>Erase</span></span>
-                        </button>
-                        <button
-                            type="button"
-                            class="tool"
-                            :disabled="busy || read?.password === 'no' || (read && !read.writable)"
-                            @click="pwOpen = true"
-                        >
-                            <Icon name="password" :size="20" />
-                            <span class="grow">
-                                <span>Password</span>
-                                <span class="muted small">{{ passwordNote }}</span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            class="tool danger"
-                            :disabled="busy || (read && !read.canLock)"
-                            @click="makeReadOnly"
-                        >
-                            <Icon name="lock" :size="20" />
-                            <span class="grow">
-                                <span>Make read-only</span>
-                                <span class="small">For good: it can't be undone.</span>
-                            </span>
+                    <div class="body">
+                        <div class="linked tools">
+                            <button type="button" class="tool st" :disabled="busy" @click="copy">
+                                <Icon name="copy" :size="20" />
+                                <span class="grow"><span>Copy to another tag</span></span>
+                            </button>
+                            <button
+                                type="button"
+                                class="tool st"
+                                :disabled="busy || (read && !read.writable)"
+                                @click="erase"
+                            >
+                                <Icon name="erase" :size="20" />
+                                <span class="grow"><span>Erase</span></span>
+                            </button>
+                            <button
+                                type="button"
+                                class="tool st"
+                                :disabled="busy || read?.password === 'no' || (read && !read.writable)"
+                                @click="pwOpen = true"
+                            >
+                                <Icon name="password" :size="20" />
+                                <span class="grow">
+                                    <span>Password</span>
+                                    <span class="muted small">{{ passwordNote }}</span>
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                class="tool danger st"
+                                :disabled="busy || (read && !read.canLock)"
+                                @click="makeReadOnly"
+                            >
+                                <Icon name="lock" :size="20" />
+                                <span class="grow">
+                                    <span>Make read-only</span>
+                                    <span class="small">For good: it can't be undone.</span>
+                                </span>
+                            </button>
+                        </div>
+                        <button v-if="saved" type="button" class="btn btn-text forget st" @click="forget">
+                            <Icon name="remove" :size="18" /> Remove from Tags
                         </button>
                     </div>
-                    <button v-if="saved" type="button" class="btn btn-text forget" @click="forget">
-                        <Icon name="remove" :size="18" /> Remove from Tags
-                    </button>
                 </section>
             </div>
         </div>
@@ -330,14 +349,20 @@ async function forget() {
 .mono {
     font-family: var(--mono);
 }
-.bar {
-    margin-top: 8px;
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.mem {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 .foot {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
-    margin-top: 12px;
 }
 .tool {
     display: flex;
@@ -369,7 +394,11 @@ async function forget() {
         background: color-mix(in srgb, var(--on-surface) 8%, var(--sch));
     }
 }
+/* A trailing icon button: its icon on the card's edge, the head no taller than with a title alone */
+.end {
+    margin: -6px -8px -6px 0;
+}
 .forget {
-    margin-top: 12px;
+    align-self: flex-start;
 }
 </style>

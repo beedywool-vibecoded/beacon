@@ -40,8 +40,8 @@ function send() {
             </label>
         </form>
         <template #actions>
-            <button type="button" class="btn btn-text" @click="open = false">Cancel</button>
-            <button type="button" class="btn btn-filled" :disabled="Boolean(problem)" @click="send">
+            <button type="button" class="btn btn-text st" @click="open = false">Cancel</button>
+            <button type="button" class="btn btn-filled st" :disabled="Boolean(problem)" @click="send">
                 {{ remove ? 'Remove' : 'Set' }}
             </button>
         </template>
@@ -53,9 +53,6 @@ function send() {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-.form .tf {
-    background: var(--schh);
 }
 .note {
     margin: 0;

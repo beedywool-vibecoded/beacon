@@ -42,7 +42,7 @@ async function scan() {
             <div class="acts">
                 <button
                     type="button"
-                    class="btn btn-filled"
+                    class="btn btn-filled st"
                     :disabled="busy || !nfc.supported || !nfc.enabled"
                     @click="scan"
                 >
@@ -59,7 +59,7 @@ async function scan() {
             <p class="muted">Scan a tag to see what's on it and keep it here.</p>
             <button
                 type="button"
-                class="btn btn-filled btn-lg"
+                class="btn btn-filled btn-lg st"
                 :disabled="busy || !nfc.supported || !nfc.enabled"
                 @click="scan"
             >
@@ -67,12 +67,12 @@ async function scan() {
             </button>
         </section>
 
-        <TransitionGroup v-else tag="div" name="list" class="card-grid">
+        <TransitionGroup v-else tag="div" name="list" class="linked list-wrap tags">
             <RouterLink
                 v-for="t in sorted"
                 :key="t.uid"
                 :to="`/tag/${encodeURIComponent(t.uid)}`"
-                class="card tag rise-in"
+                class="tag st rise-in"
             >
                 <span class="badge"><Icon :name="tagIcon(t.icon)" filled /></span>
                 <div class="grow">
@@ -89,20 +89,28 @@ async function scan() {
 </template>
 
 <style scoped>
+/* The library as one linked list (20 px outer corners, 6 px between, 2 px apart), never separate
+   rounded cards stacked with gaps; one column, as wide as a phone's list on a computer */
+.tags {
+    max-width: 720px;
+}
 .tag {
     display: flex;
     align-items: center;
     gap: 14px;
+    min-height: 72px;
+    padding: 12px 16px;
+    background: var(--sc);
     color: inherit;
-    padding: 16px 18px;
+    text-decoration: none;
 }
 .badge {
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
     flex: none;
-    border-radius: 16px;
+    border-radius: 12px;
     background: var(--secc);
     color: var(--on-secc);
 }

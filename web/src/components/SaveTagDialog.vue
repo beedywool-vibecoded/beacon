@@ -53,7 +53,7 @@ async function save() {
                     v-tip="n"
                     type="button"
                     role="radio"
-                    class="pick"
+                    class="pick st"
                     :class="{ on: icon === n }"
                     :aria-checked="icon === n"
                     :aria-label="n"
@@ -64,8 +64,8 @@ async function save() {
             </div>
         </form>
         <template #actions>
-            <button type="button" class="btn btn-text" @click="open = false">Cancel</button>
-            <button type="button" class="btn btn-filled" :disabled="!name.trim()" @click="save">Save</button>
+            <button type="button" class="btn btn-text st" @click="open = false">Cancel</button>
+            <button type="button" class="btn btn-filled st" :disabled="!name.trim()" @click="save">Save</button>
         </template>
     </M3Dialog>
 </template>
@@ -75,9 +75,6 @@ async function save() {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-.form .tf {
-    background: var(--schh);
 }
 .icons {
     display: grid;

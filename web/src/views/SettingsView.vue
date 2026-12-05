@@ -119,34 +119,19 @@ async function importBackup() {
                         <div>Tags and automations</div>
                         <div class="muted small">One file, to keep or move to another phone.</div>
                     </div>
-                </div>
-                <div class="btns">
-                    <button type="button" class="btn btn-tonal" :disabled="busy" @click="exportBackup">
-                        <Icon name="download" :size="18" /> Export
-                    </button>
-                    <button type="button" class="btn btn-text" :disabled="busy" @click="importBackup">
-                        <Icon name="restore" :size="18" /> Import
-                    </button>
+                    <div class="acts">
+                        <button type="button" class="btn btn-tonal st" :disabled="busy" @click="exportBackup">
+                            <Icon name="download" :size="18" /> Export
+                        </button>
+                        <button type="button" class="btn btn-text st" :disabled="busy" @click="importBackup">
+                            <Icon name="restore" :size="18" /> Import
+                        </button>
+                    </div>
                 </div>
             </section>
         </template>
     </SettingsPage>
 </template>
 
-<style scoped>
-.setting {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 14px 0;
-    border-top: 1px solid var(--sch);
-}
-.card-head + .setting {
-    border-top: none;
-}
-.btns {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-</style>
+<!-- The kit's settings rows, as its own cards use them (a line between rows, none under the head) -->
+<style scoped src="@beedywool/kit/components/settingRows.css"></style>

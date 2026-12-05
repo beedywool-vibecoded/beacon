@@ -7,7 +7,7 @@ import M3Dialog from '@beedywool/kit/components/M3Dialog.vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import { confirmAction } from '@beedywool/kit/lib/confirm';
 import ActionEditor from './ActionEditor.vue';
-import KindTiles from './KindTiles.vue';
+import KindRows from './KindRows.vue';
 import {
     ACTION_KINDS,
     actionProblem,
@@ -68,7 +68,7 @@ async function beforeClose() {
         :before-close="beforeClose"
     >
         <template #action>
-            <button type="button" class="btn btn-filled" @click="save">Save</button>
+            <button type="button" class="btn btn-filled st" @click="save">Save</button>
         </template>
         <div class="form">
             <label class="tf">
@@ -85,13 +85,13 @@ async function beforeClose() {
                     @remove="edit.actions.splice(i, 1)"
                 />
             </TransitionGroup>
-            <button type="button" class="btn btn-tonal add" @click="adding = true">
+            <button type="button" class="btn btn-tonal st add" @click="adding = true">
                 <Icon name="plus" :size="18" /> Add an action
             </button>
             <p v-if="tried && problem" class="small problem">{{ problem }}</p>
         </div>
         <M3Dialog v-model="adding" title="Add an action" sheet>
-            <KindTiles :kinds="ACTION_KINDS" @pick="add" />
+            <KindRows :kinds="ACTION_KINDS" @pick="add" />
         </M3Dialog>
     </M3FullscreenDialog>
 </template>
@@ -101,9 +101,6 @@ async function beforeClose() {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-.form > .tf {
-    background: var(--schh);
 }
 .add {
     align-self: flex-start;

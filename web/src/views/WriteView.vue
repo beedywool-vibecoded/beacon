@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import M3Dialog from '@beedywool/kit/components/M3Dialog.vue';
 import { toast } from '@beedywool/kit/lib/ui';
-import KindTiles from '@/components/KindTiles.vue';
+import KindRows from '@/components/KindRows.vue';
 import RecordEditor from '@/components/RecordEditor.vue';
 import NfcNotice from '@/components/NfcNotice.vue';
 import { draft } from '@/lib/draft';
@@ -62,67 +62,68 @@ function clear() {
         <div class="page-title">
             <h1>Write</h1>
             <div v-if="draft.records.length" class="acts">
-                <button type="button" class="btn btn-text" @click="clear">Start over</button>
-            </div>
-        </div>
-
-        <NfcNotice />
-
-        <section v-if="!draft.records.length" class="card">
-            <div class="card-head">
-                <Icon name="write" />
-                <h2>What should the tag do?</h2>
-            </div>
-            <KindTiles :kinds="RECORD_KINDS" @pick="add" />
-        </section>
-
-        <template v-else>
-            <TransitionGroup tag="div" name="list" class="recs list-wrap">
-                <RecordEditor
-                    v-for="(r, i) in draft.records"
-                    :key="keyOf(r)"
-                    v-model="draft.records[i]!"
-                    class="rise-in"
-                    :index="i"
-                    :count="draft.records.length"
-                    :problem="tried ? problems[i]! : null"
-                    @remove="draft.records.splice(i, 1)"
-                />
-            </TransitionGroup>
-            <div class="bottom">
-                <button type="button" class="btn btn-tonal" @click="adding = true">
-                    <Icon name="plus" :size="18" /> Add another
-                </button>
                 <button
                     type="button"
-                    class="btn btn-filled btn-lg"
+                    class="btn btn-filled st"
                     :disabled="busy || !nfc.supported || !nfc.enabled"
                     @click="write"
                 >
                     <Icon name="contactless" :size="18" /> Write to a tag
                 </button>
             </div>
-        </template>
+        </div>
+
+        <NfcNotice />
+
+        <section v-if="!draft.records.length" class="card narrow rise-in">
+            <div class="card-head">
+                <Icon name="write" />
+                <h2>What should the tag do?</h2>
+            </div>
+            <KindRows :kinds="RECORD_KINDS" @pick="add" />
+        </section>
+
+        <section v-else class="card narrow rise-in">
+            <div class="card-head">
+                <Icon name="nfc" />
+                <h2>On the tag</h2>
+                <button type="button" class="btn btn-text st" @click="clear">Start over</button>
+            </div>
+            <div class="body">
+                <TransitionGroup tag="div" name="list" class="linked list-wrap">
+                    <RecordEditor
+                        v-for="(r, i) in draft.records"
+                        :key="keyOf(r)"
+                        v-model="draft.records[i]!"
+                        class="rise-in"
+                        :index="i"
+                        :count="draft.records.length"
+                        :problem="tried ? problems[i]! : null"
+                        @remove="draft.records.splice(i, 1)"
+                    />
+                </TransitionGroup>
+                <button type="button" class="btn btn-tonal st add" @click="adding = true">
+                    <Icon name="plus" :size="18" /> Add another
+                </button>
+            </div>
+        </section>
 
         <M3Dialog v-model="adding" title="Add to the tag" sheet>
-            <KindTiles :kinds="RECORD_KINDS" @pick="add" />
+            <KindRows :kinds="RECORD_KINDS" @pick="add" />
         </M3Dialog>
     </div>
 </template>
 
 <style scoped>
-.recs {
+.narrow {
+    max-width: 720px;
+}
+.body {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    max-width: 720px;
 }
-.bottom {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-    max-width: 720px;
+.add {
+    align-self: flex-start;
 }
 </style>

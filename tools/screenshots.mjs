@@ -139,6 +139,31 @@ async function shot(p, name, full = true) {
     await p.screenshot({ path: file, fullPage: full });
     console.log(file);
 }
+/** Logs the corners and gaps of every visible linked list's rows (20 20 6 6, 6, 6 6 20 20; 2 px apart). */
+async function corners(p, label) {
+    const lists = await p.evaluate(() =>
+        [...document.querySelectorAll('.linked')]
+            .filter((l) => l.getClientRects().length)
+            .map((l) => {
+                const rows = [...l.children];
+                return rows.map((r, i) => {
+                    const cs = getComputedStyle(r);
+                    const gap = i
+                        ? Math.round(r.getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom)
+                        : 0;
+                    const radii = [
+                        cs.borderTopLeftRadius,
+                        cs.borderTopRightRadius,
+                        cs.borderBottomRightRadius,
+                        cs.borderBottomLeftRadius,
+                    ];
+                    return `${radii.map((x) => parseFloat(x)).join(' ')}${i ? ` gap ${gap}` : ''}`;
+                });
+            })
+    );
+    for (const l of lists) console.log(`${label}: ${l.join(' | ')}`);
+}
+
 async function go(p, path) {
     await p.goto(BASE + path);
     await p.waitForSelector('.page');
@@ -167,6 +192,7 @@ await shot(p, 'tag-save-dialog-360', false);
 await p.locator('dialog[open]').getByRole('button', { name: 'Save' }).click();
 await settle(p);
 await shot(p, 'tag-saved-360');
+await corners(p, 'tag tools');
 await p.getByRole('button', { name: 'Erase' }).click();
 await settle(p);
 await shot(p, 'erase-confirm-360', false);
@@ -205,6 +231,7 @@ await p.context().close();
 p = await open({ tags: TAGS, automations: AUTOMATIONS });
 await go(p, '/');
 await shot(p, 'tags-list-360');
+await corners(p, 'tags list');
 await p.context().close();
 p = await open({ tags: TAGS, automations: AUTOMATIONS, dark: true });
 await go(p, '/');
@@ -243,6 +270,7 @@ await settle(p);
 await p.locator('.rec').getByLabel('Link').fill('beedywool.com');
 await settle(p, 300);
 await shot(p, 'write-two-records-360');
+await corners(p, 'write');
 await p.getByRole('button', { name: 'Write to a tag' }).click();
 await settle(p, 300);
 await shot(p, 'write-waiting-360', false);
@@ -270,6 +298,7 @@ await p.getByLabel('Name').fill('Bedtime');
 await p.getByRole('button', { name: 'Add an action' }).click();
 await settle(p);
 await shot(p, 'automation-add-action-360', false);
+await corners(p, 'add an action');
 await p
     .locator('dialog[open] dialog[open], dialog[open]')
     .last()
@@ -297,6 +326,7 @@ await p
     .click();
 await settle(p);
 await shot(p, 'automation-dialog-360', false);
+await corners(p, 'automation dialog');
 await p.getByRole('button', { name: 'Save' }).click();
 await settle(p, 900);
 await shot(p, 'automations-saved-360');

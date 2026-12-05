@@ -41,7 +41,7 @@ export const RECORD_KINDS: RecordKind[] = [
     { type: 'phone', label: 'Call', hint: 'Calls a number', icon: 'call' },
     { type: 'sms', label: 'Message', hint: 'Starts a text message', icon: 'sms' },
     { type: 'email', label: 'E-mail', hint: 'Starts an e-mail', icon: 'mail' },
-    { type: 'app', label: 'Open an app', hint: 'Opens an app on any Android phone', icon: 'apps' },
+    { type: 'app', label: 'Open an app', hint: 'Any app on the phone', icon: 'apps' },
 ];
 
 export function kindOf(type: string): RecordKind | undefined {

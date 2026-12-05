@@ -34,7 +34,7 @@ function send() {
             <p class="muted">{{ scanState.hint }}</p>
         </div>
         <template #actions>
-            <button type="button" class="btn btn-text" @click="cancelScan">Cancel</button>
+            <button type="button" class="btn btn-text st" @click="cancelScan">Cancel</button>
         </template>
     </M3Dialog>
     <M3Dialog v-model="asking" title="This tag has a password" no-close>
@@ -45,8 +45,8 @@ function send() {
             </label>
         </form>
         <template #actions>
-            <button type="button" class="btn btn-text" @click="asking = false">Cancel</button>
-            <button type="button" class="btn btn-filled" :disabled="!password" @click="send">Continue</button>
+            <button type="button" class="btn btn-text st" @click="asking = false">Cancel</button>
+            <button type="button" class="btn btn-filled st" :disabled="!password" @click="send">Continue</button>
         </template>
     </M3Dialog>
 </template>
@@ -67,8 +67,5 @@ function send() {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-.ask .tf {
-    background: var(--schh);
 }
 </style>

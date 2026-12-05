@@ -116,7 +116,7 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
         <div class="page-title">
             <h1>Automations</h1>
             <div v-if="store.automations.length" class="acts">
-                <button type="button" class="btn btn-filled" @click="create">
+                <button type="button" class="btn btn-filled st" @click="create">
                     <Icon name="plus" :size="18" /> New
                 </button>
             </div>
@@ -131,7 +131,7 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
                     <div>Do Not Disturb needs access.</div>
                     <div class="small">Without it, Do Not Disturb and silent mode can't change.</div>
                 </div>
-                <button type="button" class="btn btn-filled" @click="BeaconNfc.requestDnd()">Allow</button>
+                <button type="button" class="btn btn-filled st" @click="BeaconNfc.requestDnd()">Allow</button>
             </section>
         </Collapse>
 
@@ -139,7 +139,7 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
             <AppMark :size="72" />
             <h2>No automations yet</h2>
             <p class="muted">A tag can turn on the flashlight, open an app and more, even with Beacon closed.</p>
-            <button type="button" class="btn btn-filled btn-lg" @click="create">
+            <button type="button" class="btn btn-filled btn-lg st" @click="create">
                 <Icon name="plus" :size="18" /> New automation
             </button>
         </section>
@@ -151,22 +151,22 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
                     <h2 class="ellipsis">{{ a.name }}</h2>
                     <M3Menu :items="menu(a)" :label="`${a.name} actions`" />
                 </div>
-                <ul class="acts-list">
-                    <li v-for="(x, i) in a.actions" :key="i" class="muted">{{ actionSummary(x) }}</li>
-                </ul>
-                <div class="foot">
-                    <span class="muted small grow">
-                        {{
-                            tagCount(a)
-                                ? tagCount(a) === 1
-                                    ? 'On 1 tag'
-                                    : `On ${tagCount(a)} tags`
-                                : 'Not on a tag yet'
-                        }}
-                    </span>
-                    <button type="button" class="btn btn-tonal" :disabled="busy" @click="writeTag(a)">
-                        <Icon name="contactless" :size="18" /> Write to a tag
-                    </button>
+                <div class="body">
+                    <p class="muted ellipsis sum">{{ a.actions.map(actionSummary).join(' · ') }}</p>
+                    <div class="foot">
+                        <span class="muted small grow">
+                            {{
+                                tagCount(a)
+                                    ? tagCount(a) === 1
+                                        ? 'On 1 tag'
+                                        : `On ${tagCount(a)} tags`
+                                    : 'Not on a tag yet'
+                            }}
+                        </span>
+                        <button type="button" class="btn btn-tonal st" :disabled="busy" @click="writeTag(a)">
+                            <Icon name="contactless" :size="18" /> Write to a tag
+                        </button>
+                    </div>
                 </div>
             </section>
         </TransitionGroup>
@@ -184,22 +184,19 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
     background: var(--tc);
     color: var(--on-tc);
 }
-.auto {
+/* Every card has the same anatomy (head, one line of actions, the tag count and Write), so cards
+   side by side in the grid are the same height: none stretched, no holes */
+.body {
     display: flex;
     flex-direction: column;
+    gap: 12px;
 }
-.acts-list {
-    margin: 0 0 12px;
-    padding-left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+.sum {
+    margin: 0;
 }
 .foot {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
-    margin-top: auto;
 }
 </style>

@@ -35,9 +35,9 @@ const setShield = (v: 'on' | 'off') => {
 <template>
     <div class="act">
         <div class="head">
-            <Icon :name="actionKind(a.type).icon" :size="20" />
-            <span class="grow">{{ actionKind(a.type).label }}</span>
-            <button v-tip="'Remove'" type="button" class="icon-btn" aria-label="Remove" @click="emit('remove')">
+            <span class="ic"><Icon :name="actionKind(a.type).icon" :size="20" /></span>
+            <span class="t">{{ actionKind(a.type).label }}</span>
+            <button v-tip="'Remove'" type="button" class="icon-btn st" aria-label="Remove" @click="emit('remove')">
                 <Icon name="close" />
             </button>
         </div>
@@ -63,6 +63,7 @@ const setShield = (v: 'on' | 'off') => {
                 :key="c.value"
                 type="button"
                 role="radio"
+                class="st"
                 :aria-checked="a.mode === c.value"
                 :class="{ on: a.mode === c.value }"
                 @click="setToggle(c.value)"
@@ -76,6 +77,7 @@ const setShield = (v: 'on' | 'off') => {
                 :key="c.value"
                 type="button"
                 role="radio"
+                class="st"
                 :aria-checked="a.mode === c.value"
                 :class="{ on: a.mode === c.value }"
                 @click="setRinger(c.value)"
@@ -90,6 +92,7 @@ const setShield = (v: 'on' | 'off') => {
                     :key="c.value"
                     type="button"
                     role="radio"
+                    class="st"
                     :aria-checked="a.stream === c.value"
                     :class="{ on: a.stream === c.value }"
                     @click="setStream(c.value)"
@@ -115,6 +118,7 @@ const setShield = (v: 'on' | 'off') => {
                 :key="c.value"
                 type="button"
                 role="radio"
+                class="st"
                 :aria-checked="a.mode === c.value"
                 :class="{ on: a.mode === c.value }"
                 @click="setShield(c.value)"
@@ -127,29 +131,53 @@ const setShield = (v: 'on' | 'off') => {
 </template>
 
 <style scoped>
+/* One row of the dialog's linked list: corners from .linked (20 px outer ends, 6 px between, 2 px
+   apart). On --sch, which is one step above the dialog's surface (M3Dialog raises it on a computer;
+   on a phone the full-screen dialog sits on --surface); its fields one step further, like a
+   FormSection's (--sect-row in an M3Dialog, --schh on a phone). */
 .act {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 12px 14px 16px;
-    background: var(--schh);
+    padding: 10px 16px 18px;
+    background: var(--sch);
     border-radius: var(--row-radius, 16px);
+    --select-bg: var(--sect-row, var(--schh));
 }
 .head {
     display: flex;
     align-items: center;
     gap: 14px;
-    margin-right: -6px;
+    min-height: 44px;
+    margin-right: -8px;
+}
+.ic {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 12px;
+    background: var(--secc);
+    color: var(--on-secc);
+}
+.problem {
+    color: var(--error);
 }
 .note,
 .problem {
     margin: 0;
 }
 .act .tf {
-    background: var(--sc);
+    background: var(--sect-row, var(--schh));
 }
-.act .segmented {
-    --select-bg: var(--sc);
+.t {
+    flex: 1;
+    min-width: 0;
+    font-weight: 500;
+}
+.count {
+    white-space: nowrap;
 }
 .level {
     display: flex;

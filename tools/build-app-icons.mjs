@@ -57,16 +57,17 @@ function vector(inner, frac) {
 `;
 }
 
-// 66 % of the canvas: the whole shape stays inside the launcher's mask (72 dp visible)
+// 55 % of the canvas, like the PWAs' maskable icon (shape at 72 % of the image) once Chrome maps its
+// 80 % safe zone onto the 66 dp adaptive safe zone: 0.72 x 82.5 dp = 59.4 dp of 108
 writeFileSync(
     join(res, 'drawable/ic_launcher_foreground.xml'),
     vector(
         `
         <path android:fillColor="${PURPLE}" android:pathData="${SHAPE}" />${glyphGroups(LAVENDER)}`,
-        0.66
+        0.55
     )
 );
-writeFileSync(join(res, 'drawable/ic_launcher_monochrome.xml'), vector(glyphGroups('#FFFFFFFF'), 0.66));
+writeFileSync(join(res, 'drawable/ic_launcher_monochrome.xml'), vector(glyphGroups('#FFFFFFFF'), 0.55));
 writeFileSync(
     join(res, 'values/ic_launcher_background.xml'),
     `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#EADDFF</color>\n</resources>\n`

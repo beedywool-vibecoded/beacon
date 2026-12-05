@@ -14,7 +14,7 @@ import { nfc } from '@/lib/nfcState';
                 <div>{{ nfc.supported ? 'NFC is off.' : 'This phone has no NFC.' }}</div>
                 <div v-if="nfc.supported" class="muted small">Tags can't be read until it's on.</div>
             </div>
-            <button v-if="nfc.supported" type="button" class="btn btn-filled" @click="BeaconNfc.openNfcSettings()">
+            <button v-if="nfc.supported" type="button" class="btn btn-filled st" @click="BeaconNfc.openNfcSettings()">
                 Turn on
             </button>
         </section>

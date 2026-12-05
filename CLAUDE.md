@@ -31,7 +31,7 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 | `…/beacon/automation/`                                | `Automations` (parses what the web side stored), `ActionRunner` (runs actions), `Shield` (the contract)   |
 | `android/app/src/test/`                               | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                  |
 | `android/app/build.gradle`                            | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink   |
-| `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and Android adaptive icon from the glyph; screenshots of every page with the fake bridge          |
+| `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge |
 | `.github/workflows/release.yml`                       | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                          |
 | `docs/shield-intent.md`                               | The broadcast, extras and signature permission Shield must implement                                      |
 
@@ -57,10 +57,12 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 - **Android limits** (said in the UI, one line): Wi-Fi and Bluetooth can't be switched by apps (the
   Wi-Fi panel / Bluetooth settings open instead); Do Not Disturb and silent mode need notification
   policy access (Settings and Automations offer Allow); the flashlight needs no permission.
-- **Updates**: the kit's About card checks the latest GitHub release (`githubReleaseUpdater`, kit 0.3.6).
-  The repo is private, so the check says "Can't check from the app." and offers **Open releases**
-  (`BeaconNfc.openUrl`, GitHub's sign-in in the browser). A public repo would download the APK and
-  open Android's installer (`BeaconNfc.installApk`, `REQUEST_INSTALL_PACKAGES`, FileProvider).
+- **Updates**: the kit's About card checks the latest GitHub release (`githubReleaseUpdater`). The repo
+  is public: a newer release's APK is downloaded and Android's installer opens
+  (`BeaconNfc.installApk`, `REQUEST_INSTALL_PACKAGES`, FileProvider); the owner taps Install.
+- **Status bar**: Capacitor's SystemBars (default `insetsHandling: 'native'`) passes the insets to the
+  WebView (WebView 140+ with `viewport-fit=cover`), so `env(safe-area-inset-top)` is real and the
+  kit (0.3.9+) keeps the wordmark, sticky bars and full-screen dialog bars under the status bar.
 
 ## Battery and size rules (Beacon and Shield)
 
@@ -109,6 +111,14 @@ PW_MODULES=<node_modules with playwright-core> node tools/screenshots.mjs http:/
 Gradle: JDK 21 (`gradle/gradle-daemon-jvm.properties`; AGP doesn't run on JDK 27), `-Xmx2g`, Kotlin
 in process, `--no-daemon`. The SDK path is in `android/local.properties` (not committed). The emulator
 needs more than 4.5 GB and has no NFC: test NFC on a real phone.
+
+## Lists
+
+Rows that belong together are one `.linked` list (20 px outer corners, 6 px between, 2 px apart):
+the tags library, the kinds to write or add (`KindRows`), the records on the Write page, the actions
+of an automation, the Tag page's tools. Never separate rounded cards stacked with gaps.
+`tools/screenshots.mjs` logs every visible linked list's corners and gaps. `docs/audit-0.1.1.md` is
+the last page-by-page check against the kit's rules.
 
 ## Screenshots
 
