@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
@@ -258,10 +257,9 @@ class BeaconNfcPlugin : Plugin() {
         if (!url.startsWith("https://") || !(host == "github.com" || host.endsWith(".githubusercontent.com"))) {
             return call.reject("Updates only come from GitHub.", "io")
         }
-        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            startOutside(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-            return call.reject("Allow installs from Beacon, then try again.", "io")
-        }
+        // No canRequestPackageInstalls() check first: Android's installer handles that itself (it asks
+        // once, or every time with the newer "Ask always" choice, which reports false here). Sending
+        // people to the unknown-sources settings instead left them on a page with nothing to do.
         Thread {
             try {
                 val dir = File(context.cacheDir, "updates").apply { mkdirs() }
