@@ -7,7 +7,8 @@ edited). Browser checks: `tools/screenshots.mjs` at 360 and 1200 px, light and d
 bridge; it also logs every visible `.linked` list's computed corners and gaps. Phone checks: Pixel 10
 Pro Fold, outer screen.
 
-**Fix** = missed in 0.1.0 and fixed in 0.1.1. **Pass** = already right. **n/a** = the rule has
+**Fix** = missed in 0.1.0 and fixed in 0.1.1 (the status band followed in 0.1.2 with kit 0.3.11, the
+update install in 0.1.3, both found on the phone). **Pass** = already right. **n/a** = the rule has
 nothing to apply to there.
 
 ## Across the app
@@ -104,13 +105,13 @@ nothing to apply to there.
 
 ## Settings (General tab), About card
 
-| Rule                      | Result | What                                                                                                               |
-| ------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| §5 settings rows          | Fix    | Beacon's own copy of the rows' CSS lacked the kit's first-row padding; it now imports the kit's `settingRows.css`. |
-| Backup row                | Fix    | Export and Import were a separate button row under a control-less setting; now the row's own `.acts`.              |
-| §5 two columns, no holes  | Pass   | Kit `SettingsPage` columns.                                                                                        |
-| About: updates            | Pass   | `githubReleaseUpdater` with `installApk`: the public repo's release APK downloads and Android's installer opens.   |
-| §14 kit wording in an APK | Fix    | Theme line "Saved in this browser" → "System follows the phone".                                                   |
+| Rule                      | Result | What                                                                                                                                                                                                                                                                                       |
+| ------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| §5 settings rows          | Fix    | Beacon's own copy of the rows' CSS lacked the kit's first-row padding; it now imports the kit's `settingRows.css`.                                                                                                                                                                         |
+| Backup row                | Fix    | Export and Import were a separate button row under a control-less setting; now the row's own `.acts`.                                                                                                                                                                                      |
+| §5 two columns, no holes  | Pass   | Kit `SettingsPage` columns.                                                                                                                                                                                                                                                                |
+| About: updates            | Fix    | The public repo's release is found ("Version 0.1.2 is out.", Install). On the phone, Install opened the unknown-sources settings: Android's newer "Ask always" choice reports `canRequestPackageInstalls()` false. 0.1.3 hands the APK to Android's installer directly, which asks itself. |
+| §14 kit wording in an APK | Fix    | Theme line "Saved in this browser" → "System follows the phone".                                                                                                                                                                                                                           |
 
 ## NFC off notice
 
