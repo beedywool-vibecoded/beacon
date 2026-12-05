@@ -197,8 +197,9 @@ async function measure(p, label) {
         } else {
             const cs = getComputedStyle(dlg);
             // M3Dialog: .body; the full-screen dialog: .content and its form
-            const fs = dlg.querySelector(':scope .content');
-            const body = dlg.querySelector('.body') ?? fs?.firstElementChild ?? dlg;
+            // (a full-screen dialog's own .content, not a closed small dialog nested in it)
+            const fs = dlg.matches('.fs') ? dlg.querySelector(':scope > .content') : null;
+            const body = fs ? (fs.firstElementChild ?? fs) : (dlg.querySelector(':scope > .body') ?? dlg);
             const bcs = getComputedStyle(body);
             out.dialog = {
                 width: Math.round(dlg.getBoundingClientRect().width),
@@ -208,9 +209,9 @@ async function measure(p, label) {
                 bodyGap: px(bcs.rowGap),
                 ...(fs ? { contentPadding: px(getComputedStyle(fs).padding) } : {}),
             };
-            const head = body.querySelector(':scope > header');
+            const head = fs ? dlg.querySelector(':scope > header.bar') : body.querySelector(':scope > header');
             if (head) out.dialog.headGap = px(getComputedStyle(head).columnGap);
-            const foot = body.querySelector(':scope > footer');
+            const foot = fs ? dlg.querySelector(':scope > footer.foot') : body.querySelector(':scope > footer');
             if (foot) out.dialog.footerGap = px(getComputedStyle(foot).columnGap);
         }
         out.cards = [...scope.querySelectorAll('.card')].filter(vis).map((c) => {
