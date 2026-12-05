@@ -43,6 +43,13 @@
     <!-- Long waits on time, and the one chore alarm re-armed after a restart -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Alarms: the ringing screen over the lock screen (Android 14+ asks: Settings → Access), the
+         sound while it rings (a foreground service only then), the CPU awake while it plays -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -150,6 +157,27 @@
             android:taskAffinity="casa.mignon.beacon.popup"
             android:theme="@style/PopupTheme" />
 
+        <!-- An alarm ringing: full screen over the lock screen, turns the screen on (AlarmActivity) -->
+        <activity
+            android:name=".alarms.AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="casa.mignon.beacon.alarm"
+            android:theme="@style/AlarmTheme" />
+
+        <!-- The only service, and only while an alarm rings: sound, vibration, the ringing notification.
+             systemExempted for an app allowed exact alarms (Android 14+), else mediaPlayback. -->
+        <service
+            android:name=".alarms.AlarmService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted|mediaPlayback" />
+
+        <!-- The one alarm clock (ring or snooze) and the sunrise steps before it -->
+        <receiver
+            android:name=".alarms.AlarmReceiver"
+            android:exported="false" />
+
         <!-- A long wait is over: the run goes on (one alarm per waiting run, nothing else) -->
         <receiver
             android:name=".automation.ResumeReceiver"
@@ -160,8 +188,9 @@
             android:name=".chores.ChoreReceiver"
             android:exported="false" />
 
-        <!-- Re-arms the chore alarm after a restart or a clock change. Off until a chore exists
-             (Chores.sync turns it on and off). -->
+        <!-- Re-arms the chore alarm and the alarm clock after a restart, a clock change, an update or
+             "Alarms on time" allowed. Off until a chore or an alarm exists (Chores.sync and Alarms.sync
+             turn it on and off). -->
         <receiver
             android:name=".chores.BootReceiver"
             android:enabled="false"
@@ -171,6 +200,7 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

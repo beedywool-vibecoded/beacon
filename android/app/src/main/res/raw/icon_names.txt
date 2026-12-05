@@ -83,6 +83,7 @@ garage garage_home
 group group
 gym fitness_center
 headphones headphones
+heart favorite
 highlighter ink_highlighter
 highlights flare
 history history
@@ -113,11 +114,13 @@ luggage luggage
 macro precision_manufacturing
 mail mail
 markup stylus_note
+meal restaurant
 media play_circle
 medication medication
 meeting groups
 memory memory
 minus remove
+mood mood
 moon dark_mode
 more more_vert
 morning wb_sunny
@@ -133,6 +136,7 @@ palette palette
 party celebration
 password password
 pause pause
+payments payments
 pen stylus
 person person
 personAdd person_add
@@ -146,6 +150,7 @@ place location_on
 plant potted_plant
 play play_arrow
 playPause play_pause
+playlist queue_music
 plus add
 popup web_asset
 power power_settings_new
@@ -162,6 +167,7 @@ remove delete
 repeat repeat
 replay replay
 reset refresh
+restart restart_alt
 restore settings_backup_restore
 rewind fast_rewind
 ringer ring_volume
@@ -174,6 +180,7 @@ school school
 screenTimeout screen_lock_portrait
 search search
 send send
+server dns
 settings settings
 shadows tonality
 shapes category
@@ -184,10 +191,12 @@ shieldPause pause_circle
 shopping shopping_cart
 shortcut shortcut
 show chat_bubble
+shuffle shuffle
 skipBack replay_10
 skipForward forward_10
 skipped redo
 sms sms
+snooze snooze
 speak record_voice_over
 speed speed
 stamp approval
@@ -196,7 +205,9 @@ stop stop_circle
 storage database
 subtitles subtitles
 sun light_mode
+sunrise wb_twilight
 sync sync
+tagLost help
 tasker electric_bolt
 textFields text_fields
 timer timer

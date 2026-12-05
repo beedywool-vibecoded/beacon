@@ -16,7 +16,9 @@ import casa.mignon.beacon.automation.Runner
 import casa.mignon.beacon.automation.Shield
 import casa.mignon.beacon.automation.Steps
 import casa.mignon.beacon.automation.readNBytesCompat
+import casa.mignon.beacon.alarms.Alarms
 import casa.mignon.beacon.chores.Chores
+import android.media.RingtoneManager
 import casa.mignon.beacon.lights.BleLight
 import com.getcapacitor.PermissionState
 import com.getcapacitor.annotation.Permission
@@ -39,7 +41,7 @@ import java.net.URL
 
 /**
  * The web side's bridge (web/src/lib/nfc.ts `BeaconNfcPlugin`): NFC scans, the phone's apps, Do Not
- * Disturb access, running actions, backup files, opening links and installing an update.
+ * Disturb access, running actions, chores and alarms, backup files, opening links and installing an update.
  *
  * Battery: NFC reader mode is on only while a scan waits (between `scan` and its answer or `cancel`)
  * and only while Beacon is in front; Android turns it off when the activity pauses and it comes back
@@ -210,6 +212,7 @@ class BeaconNfcPlugin : Plugin() {
             .put("sendSms", has(Manifest.permission.SEND_SMS))
             .put("exactAlarm", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
             .put("installApps", context.packageManager.canRequestPackageInstalls())
+            .put("fullScreen", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent())
     }
 
     /** Shield (the sibling app): installed, and whether Beacon holds the permission to control it. */
@@ -242,6 +245,7 @@ class BeaconNfcPlugin : Plugin() {
             "writeSettings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
             "installApps" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
             "exactAlarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
+            "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
             // Notifications turned off in Android's settings: no dialog any more, its page instead
             "notifications" -> if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -305,6 +309,47 @@ class BeaconNfcPlugin : Plugin() {
         Thread {
             if (Chores.markDone(context, id)) call.resolve() else call.reject("This chore is gone.", "io")
         }.start()
+    }
+
+    /**
+     * Alarms changed: the alarm clock is armed again. A ringing alarm rings on whatever changed (only
+     * its tag, the code or the 10-minute Stop end it; the Alarms page doesn't let it be changed then).
+     */
+    @PluginMethod
+    fun syncAlarms(call: PluginCall) {
+        Thread {
+            Alarms.sync(context)
+            call.resolve()
+        }.start()
+    }
+
+    /** The phone's alarm sounds (Android's picker): the chosen one's address and name, or null when cancelled. */
+    @PluginMethod
+    fun pickRingtone(call: PluginCall) {
+        val current = call.getString("uri").orEmpty()
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Settings.System.DEFAULT_ALARM_ALERT_URI)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alarm sound")
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (current.isEmpty()) Settings.System.DEFAULT_ALARM_ALERT_URI else Uri.parse(current))
+        try {
+            startActivityForResult(call, intent, "onRingtone")
+        } catch (e: Exception) {
+            call.reject("This phone has no sound picker.", "io")
+        }
+    }
+
+    @ActivityCallback
+    private fun onRingtone(call: PluginCall?, result: ActivityResult) {
+        call ?: return
+        @Suppress("DEPRECATION")
+        val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        if (result.resultCode != android.app.Activity.RESULT_OK || uri == null) return call.resolve(JSObject().put("uri", JSONObject.NULL))
+        if (uri == Settings.System.DEFAULT_ALARM_ALERT_URI) return call.resolve(JSObject().put("uri", "").put("name", ""))
+        val name = runCatching { RingtoneManager.getRingtone(context, uri)?.getTitle(context) }.getOrNull().orEmpty()
+        call.resolve(JSObject().put("uri", uri.toString()).put("name", name))
     }
 
     @PluginMethod

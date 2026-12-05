@@ -1,4 +1,4 @@
-// The native popup card (android/…/ui/Palette.kt) wears the app's colors: whenever the kit writes
+// The native popup card and the ringing alarm screen (android/…/ui/Palette.kt) wear the app's colors: whenever the kit writes
 // its theme on :root, the computed color roles are copied to Preferences ("beacon.theme"), under
 // "light" or "dark" (told apart by the page color), so a popup matches whichever the phone shows.
 import { Preferences } from '@capacitor/preferences';
@@ -16,6 +16,7 @@ const ROLES = [
     'pc',
     'on-pc',
     'outline-v',
+    'tc',
 ];
 const KEY = 'beacon.theme';
 

@@ -28,6 +28,12 @@ export const router = createRouter({
             meta: { title: 'Chores' },
         },
         {
+            path: '/alarms',
+            name: 'alarms',
+            component: () => import('./views/AlarmsView.vue'),
+            meta: { title: 'Alarms' },
+        },
+        {
             path: '/settings/:tab?',
             name: 'settings',
             component: () => import('./views/SettingsView.vue'),

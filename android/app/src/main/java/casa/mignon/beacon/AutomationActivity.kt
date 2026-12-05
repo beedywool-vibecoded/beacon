@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
+import casa.mignon.beacon.alarms.AlarmService
 import casa.mignon.beacon.automation.Automation
 import casa.mignon.beacon.automation.Runner
 import casa.mignon.beacon.automation.Steps
@@ -51,6 +52,8 @@ class AutomationActivity : Activity() {
         val records = recordsOf(intent)
         val uid = intent.getByteArrayExtra(NfcAdapter.EXTRA_ID)?.let { Hex.of(it, ":") }.orEmpty()
         if (uid.isNotEmpty()) Store.noteScan(this, uid)
+        // An alarm ringing with its screen elsewhere: its tag stops it (the tag's own steps still run)
+        if (uid.isNotEmpty() && AlarmService.tagStops(this, uid)) AlarmService.stop(this)
 
         // A chore's tag: done now, its timer restarts
         val chore = records.firstNotNullOfOrNull { Records.chorePayload(it) } ?: debug(intent, EXTRA_TEST_CHORE)

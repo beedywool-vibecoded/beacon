@@ -99,6 +99,7 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
                 sendSms: false,
                 exactAlarm: false,
                 installApps: false,
+                fullScreen: false,
             },
             tap,
         };
@@ -216,6 +217,10 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
         };
     }
     async syncChores() {}
+    async syncAlarms() {}
+    async pickRingtone() {
+        return { uri: 'content://media/internal/audio/media/12', name: 'Morning bells' };
+    }
     async choreDone(o: { id: string }) {
         const { value } = await Preferences.get({ key: 'beacon.choreDone' });
         const done = (value ? JSON.parse(value) : {}) as Record<string, number[]>;

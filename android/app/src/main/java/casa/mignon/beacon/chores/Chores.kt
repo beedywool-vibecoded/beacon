@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import casa.mignon.beacon.Store
+import casa.mignon.beacon.alarms.Alarms
 import casa.mignon.beacon.ui.Notifier
 import java.text.DateFormat
 import java.util.Date
@@ -57,8 +58,7 @@ object Chores {
         )
         if (next != null) am.setWindow(AlarmManager.RTC_WAKEUP, next, WINDOW_MS, pi) else am.cancel(pi)
 
-        val state = if (chores.isNotEmpty()) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        c.packageManager.setComponentEnabledSetting(ComponentName(c, BootReceiver::class.java), state, PackageManager.DONT_KILL_APP)
+        BootReceiver.update(c)
     }
 
     private fun notifId(id: String) = id.hashCode() and 0x7fffffff
@@ -103,11 +103,21 @@ class ChoreReceiver : BroadcastReceiver() {
 }
 
 /**
- * After a restart (alarms don't survive one), a clock or time zone change, or an update: re-arms the
- * chore alarm. Disabled in the manifest; Chores.sync enables it only while chores exist.
+ * After a restart (alarms don't survive one), a clock or time zone change, an update, or "Alarms on
+ * time" allowed: re-arms the chore alarm and the alarm clock. Disabled in the manifest; Chores.sync
+ * and Alarms.sync enable it only while chores or alarms exist.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Chores.sync(context)
+        Alarms.sync(context)
+    }
+
+    companion object {
+        fun update(c: Context) {
+            val needed = Schedule.parse(Store.get(c, Schedule.KEY)).isNotEmpty() || Alarms.list(c).isNotEmpty()
+            val state = if (needed) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            c.packageManager.setComponentEnabledSetting(ComponentName(c, BootReceiver::class.java), state, PackageManager.DONT_KILL_APP)
+        }
     }
 }

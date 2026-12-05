@@ -26,18 +26,21 @@ class Palette(
     val pc: Int,
     val onPc: Int,
     val outlineV: Int,
+    /** Tertiary container: one of the drifting shapes on the ringing screen */
+    val tc: Int,
+    val dark: Boolean,
 ) {
     companion object {
         // The kit's styles.css baseline (seed #6750A4, tonal spot)
         private val LIGHT = mapOf(
             "surface" to "#fef7ff", "sch" to "#ece6f0", "schh" to "#e6e0e9", "on-surface" to "#1d1b20", "on-sv" to "#49454f",
             "primary" to "#65558f", "on-primary" to "#ffffff", "secc" to "#e8def8", "on-secc" to "#4a4458",
-            "pc" to "#eaddff", "on-pc" to "#4f378b", "outline-v" to "#cac4d0",
+            "pc" to "#eaddff", "on-pc" to "#4f378b", "outline-v" to "#cac4d0", "tc" to "#ffd8e4",
         )
         private val DARK = mapOf(
             "surface" to "#141218", "sch" to "#2b2930", "schh" to "#36343b", "on-surface" to "#e6e0e9", "on-sv" to "#cac4d0",
             "primary" to "#d0bcff", "on-primary" to "#381e72", "secc" to "#4a4458", "on-secc" to "#e8def8",
-            "pc" to "#4f378b", "on-pc" to "#eaddff", "outline-v" to "#49454f",
+            "pc" to "#4f378b", "on-pc" to "#eaddff", "outline-v" to "#49454f", "tc" to "#633b48",
         )
 
         fun isDark(c: Context) = (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -49,7 +52,7 @@ class Palette(
             fun col(k: String): Int = try { Color.parseColor(saved?.optString(k)?.takeIf { it.startsWith("#") } ?: base[k]!!) } catch (e: Exception) { Color.parseColor(base[k]!!) }
             return Palette(
                 col("surface"), col("sch"), col("schh"), col("on-surface"), col("on-sv"), col("primary"), col("on-primary"),
-                col("secc"), col("on-secc"), col("pc"), col("on-pc"), col("outline-v"),
+                col("secc"), col("on-secc"), col("pc"), col("on-pc"), col("outline-v"), col("tc"), dark,
             )
         }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings: the kit's page without sign-in, in tabs. General is the kit's (Appearance, About with the
 // GitHub releases check): nothing of Beacon's is general enough to sit there. Beacon's own tabs:
-//   Access   what Android lets Beacon do (NFC, notifications, alarms…, and what some steps need)
+//   Access   what Android lets Beacon do (NFC, notifications, alarms, the alarm screen…, and what some steps need)
 //   Devices  the light strip and Shield
 //   Apps     the owner's apps whose steps show under "Your apps" (address and token), and the
 //            web apps the step "Your web apps" opens
@@ -47,10 +47,11 @@ interface AccessRow {
     hint: string;
     icon: IconName;
 }
-// What Beacon itself relies on (tags, reminders, chores, updates)…
+// What Beacon itself relies on (tags, reminders, chores, alarms, updates)…
 const CORE: AccessRow[] = [
     { name: 'notifications', ...NEED_TEXT.notifications },
-    { name: 'exactAlarm', label: 'Alarms on time', hint: 'Long waits and chores to the minute.', icon: 'alarm' },
+    { name: 'exactAlarm', ...NEED_TEXT.exactAlarm },
+    { name: 'fullScreen', ...NEED_TEXT.fullScreen },
     { name: 'installApps', label: 'Install updates', hint: 'To install a new Beacon from About.', icon: 'download' },
 ];
 // …and what only some steps need
@@ -86,7 +87,15 @@ async function exportBackup() {
     busy.value = true;
     try {
         const text = JSON.stringify(
-            makeBackup(store.tags, store.automations, store.chores, new Date(), { ...links }, [...webApps]),
+            makeBackup(
+                store.tags,
+                store.automations,
+                store.chores,
+                new Date(),
+                { ...links },
+                [...webApps],
+                store.alarms
+            ),
             null,
             2
         );
@@ -107,7 +116,7 @@ async function importBackup() {
         const backup = parseBackup(text);
         const ok = await confirmAction(
             'Replace everything?',
-            `Everything is replaced by the backup's ${backup.tags.length} tags, ${backup.automations.length} automations and ${backup.chores.length} chores.`,
+            `Everything is replaced by the backup's ${backup.tags.length} tags, ${backup.automations.length} automations, ${backup.chores.length} chores and ${backup.alarms?.length ?? 0} alarms.`,
             'Replace'
         );
         if (!ok) return;
@@ -245,7 +254,7 @@ const shieldText = computed(() => {
                         </div>
                         <div class="setting">
                             <div class="grow">
-                                <div>Tags, automations and chores</div>
+                                <div>Tags, automations, chores and alarms</div>
                                 <div class="muted small">One file, to keep or move to another phone.</div>
                             </div>
                             <div class="acts">

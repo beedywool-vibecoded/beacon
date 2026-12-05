@@ -2,7 +2,8 @@
 
 Beacon is an Android NFC tag app: write tags (links, Wi-Fi, contacts, calls, messages, e-mail, open an
 app, several records on one tag), read and inspect them, run **tag automations** even with Beacon
-closed, and manage a named library of tags (copy, erase, password, read-only). **Phone only**: no
+closed, manage a named library of tags (copy, erase, password, read-only), chores, and **alarms
+that only their tag stops**. **Phone only**: no
 server, no sign-in, everything stays on the phone.
 
 It is a **Capacitor** app: the UI is the owner's app template on the kit, **`@beedywool/kit`**
@@ -16,32 +17,35 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 
 ## Layout
 
-| Path                                                      | What                                                                                                                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web/src/app.ts`, `main.ts`, `icons.ts`, `styles.css`     | Name, mark, sections, theme; the kit's install (`pwa: false`, no sign-in, `updates` from GitHub releases)                                                        |
-| `web/src/views/`                                          | Tags (home), Tag (one tag), Write, Automations, Chores, Settings (the kit's `SettingsPage`, no-auth form)                                                        |
-| `web/src/components/steps/`                               | The automation editor: step rows (sentences), step dialogs, "Add a step" picker, conditions, turns                                                               |
-| `web/src/lib/steps.ts`, `gallery.ts`, `chores.ts`         | Step types, sentences and fields (a contract with `Steps.kt`); ready-made automations; chore schedules                                                           |
-| `web/src/lib/link.ts`, `components/LinkPicker.vue`        | What a tag does: the automation or chore written on it (`linkOf`), one `writeLink` for every write (library keeps `automation` / `chore`), the tag page's picker |
-| `web/src/lib/presets.ts`, `pwas.ts`                       | Extension points ("Your apps" presets, Lights scenes); the web apps the person adds (none ship)                                                                  |
-| `web/src/lib/appLinks.ts`, `appPresets.ts`, `appStore.ts` | The app connections (Settings → Apps: address + token), what each app offers as presets and gallery entries, their storage and preset sources                    |
-| `web/src/components/`                                     | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                                                                            |
-| `web/src/lib/records.ts`, `actions.ts`                    | What can be written and what automations do: the shapes shared with the native side (a contract)                                                                 |
-| `web/src/lib/nfc.ts`                                      | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                                                                                |
-| `web/src/lib/nfcFake.ts`                                  | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                                                                       |
-| `web/src/lib/store.ts`, `library.ts`, `backup.ts`         | Data in Capacitor Preferences; the backup file (Settings → Data → Backup)                                                                                        |
-| `web/capacitor.config.ts`                                 | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                                                                                    |
-| `android/app/src/main/java/casa/mignon/beacon/`           | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store`                                                        |
-| `…/beacon/nfc/`                                           | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread                                                            |
-| `…/beacon/automation/`                                    | `Steps`/`Engine`/`Conditions`/`Template` (pure, JVM tests), `Runner` (threads, long waits, run log), `AndroidEffects` (each step on Android), `Shield`           |
-| `…/beacon/chores/`, `lights/`, `ui/`                      | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; native popups, notifications, palette, icons                                               |
-| `android/app/src/test/`                                   | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                                                                         |
-| `android/app/build.gradle`                                | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink                                                          |
-| `tools/build-app-icons.mjs`, `screenshots.mjs`            | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge                                                        |
-| `tools/screenshots-automations.mjs`                       | The 0.2 pages and dialogs (automations, editor, picker, chores, settings) and `spacing.json` (measured)                                                          |
-| `tools/native-icons.sh`                                   | The Material Symbols font and `res/raw/icon_names.txt` for native popups and notification icons                                                                  |
-| `.github/workflows/release.yml`                           | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                                                                                 |
-| `docs/shield-intent.md`                                   | The broadcast, extras and signature permission Shield must implement                                                                                             |
+| Path                                                       | What                                                                                                                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `web/src/app.ts`, `main.ts`, `icons.ts`, `styles.css`      | Name, mark, sections, theme; the kit's install (`pwa: false`, no sign-in, `updates` from GitHub releases)                                                                |
+| `web/src/views/`                                           | Tags (home), Tag (one tag), Write, Automations, Chores, Alarms, Settings (the kit's `SettingsPage`, no-auth form)                                                        |
+| `web/src/components/steps/`                                | The automation editor: step rows (sentences), step dialogs, "Add a step" picker, conditions, turns                                                                       |
+| `web/src/lib/steps.ts`, `gallery.ts`, `chores.ts`          | Step types, sentences and fields (a contract with `Steps.kt`); ready-made automations; chore schedules                                                                   |
+| `web/src/lib/alarms.ts`, `components/AlarmEditor.vue`      | Alarms (a contract with `AlarmPlan.kt`, same next-ring maths and tests); the alarm editor                                                                                |
+| `web/src/lib/link.ts`, `components/LinkPicker.vue`         | What a tag does: the automation or chore written on it (`linkOf`), one `writeLink` for every write (library keeps `automation` / `chore`), the tag page's picker         |
+| `web/src/lib/presets.ts`, `pwas.ts`                        | Extension points ("Your apps" presets, Lights scenes); the web apps the person adds (none ship)                                                                          |
+| `web/src/lib/appLinks.ts`, `appPresets.ts`, `appStore.ts`  | The app connections (Settings → Apps: address + token), what each app offers as presets and gallery entries, their storage and preset sources                            |
+| `web/src/components/`                                      | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                                                                                    |
+| `web/src/lib/records.ts`, `actions.ts`                     | What can be written and what automations do: the shapes shared with the native side (a contract)                                                                         |
+| `web/src/lib/nfc.ts`                                       | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                                                                                        |
+| `web/src/lib/nfcFake.ts`                                   | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                                                                               |
+| `web/src/lib/store.ts`, `library.ts`, `backup.ts`          | Data in Capacitor Preferences; the backup file (Settings → Data → Backup)                                                                                                |
+| `web/capacitor.config.ts`                                  | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                                                                                            |
+| `android/app/src/main/java/casa/mignon/beacon/`            | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store`                                                                |
+| `…/beacon/nfc/`                                            | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread                                                                    |
+| `…/beacon/automation/`                                     | `Steps`/`Engine`/`Conditions`/`Template` (pure, JVM tests), `Runner` (threads, long waits, run log), `AndroidEffects` (each step on Android), `Shield`                   |
+| `…/beacon/chores/`, `lights/`, `ui/`                       | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; native popups, notifications, palette, icons                                                       |
+| `…/beacon/alarms/`                                         | `AlarmPlan` (pure, JVM tests), `Alarms` (the one alarm clock, sunrise steps), `AlarmService` (ringing only), `AlarmActivity` (the ringing screen)                        |
+| `…/beacon/ui/Kit*.kt`, `MorphShapeView`, `DriftShapesView` | The kit's shapes, motion and font for native screens, copied from Shield (app files, not kit files); `assets/fonts/google-sans-flex.ttf` (`tools/build-native-font.mjs`) |
+| `android/app/src/test/`                                    | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing, alarm times and rules                                                          |
+| `android/app/build.gradle`                                 | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink                                                                  |
+| `tools/build-app-icons.mjs`, `screenshots.mjs`             | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge                                                                |
+| `tools/screenshots-automations.mjs`                        | The 0.2 pages and dialogs (automations, editor, picker, chores, settings) and `spacing.json` (measured)                                                                  |
+| `tools/native-icons.sh`                                    | The Material Symbols font and `res/raw/icon_names.txt` for native popups and notification icons                                                                          |
+| `.github/workflows/release.yml`                            | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                                                                                         |
+| `docs/shield-intent.md`                                    | The broadcast, extras and signature permission Shield must implement                                                                                                     |
 
 ## How the pieces talk
 
@@ -63,7 +67,8 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   `beacon.apps` (app connections) and the theme; the native side writes `beacon.scans` (merged into the library),
   `beacon.runs` (the last 50 runs), `beacon.vars` (remembered values), `beacon.turns` and
   `beacon.choreDone` (the web side asks native to append: `choreDone`; it only ever removes runs and
-  values, on Clear and Forget all). Suspended runs live in a
+  values, on Clear and Forget all), `beacon.alarmState` and `beacon.alarmNext`. The web side writes
+  `beacon.alarms`. Suspended runs live in a
   native-only file, `beacon.native`. Field names in `actions.ts`/`steps.ts`/`records.ts` are a
   contract with `Steps.kt`/`Records.kt`.
 - **Chores**: a chore tag carries `casa.mignon.beacon:c` with `<id>.<key>`; a tap marks it done (a
@@ -76,6 +81,25 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   editing them needs no new write. **A tag run is silent**: nothing is shown unless the automation's
   own Show steps say something; a failed step leaves one notification ("A step failed. Tap to see
   which.", it opens that automation's run log), never a toast.
+- **Alarms** (`/alarms`, in the hub on a phone): time, repeat days (none: once), a name, the tag
+  that stops it (from the library or scanned now: kept in Tags as "Alarm tag"), a sound from Android's
+  alarm sound picker, vibrate, Lights sunrise (the strip fades from dim warm to bright white over 5–30
+  min before; skipped silently with no strip or no Bluetooth). `Alarms.sync` (after every change, on
+  app start, from `BootReceiver`) arms **one** `setAlarmClock` (status-bar icon, the time in Quick
+  Settings and on the lock screen; its show intent opens `/alarms`) for the next alarm or the snooze,
+  and cancels it when none is on. A time missed by more than 10 min (phone off) is skipped; a saved or
+  turned-on alarm never rings for a time before it was armed (`armed`). Ringing: `AlarmReceiver` starts
+  `AlarmService` (foreground `systemExempted`, `mediaPlayback` without exact alarms), which records the
+  slot as rung, plays the sound as `USAGE_ALARM` (5 % → full over a minute, within the phone's alarm
+  volume), vibrates, and posts the high-priority notification whose full-screen intent opens
+  `AlarmActivity` over the lock screen (Shield's block-screen look). **Only the tag stops it**: reader
+  mode in `AlarmActivity` (UID match; another tag says "Not this tag."; the tag's own automation still
+  runs), or `AutomationActivity` when the tag carries Beacon's record and the screen is elsewhere. One
+  snooze (10 min). While it rings the Alarms page can't turn it off, edit or delete it, and
+  `syncAlarms` never stops it. Tag lost: "Lost the tag?" asks to type a random 12-letter code (no I, L, O, Q;
+  case and spaces ignored); after 10 minutes of ringing (across the snooze) a plain Stop shows; after
+  an hour it goes quiet with a notification. Android 14+ needs Settings → Access → Alarm screen
+  (full-screen intents) and Alarms on time (exact alarms).
 - **Your apps**: Settings → Apps keeps one connection per app (address typed once, a token made
   in that app: Lights, Stability, Cadence API tokens; Parcel's read token; Recur, Lock; VPS Admin's
   API token as "Servers"). Each connected app registers a preset source: "Add a step" asks it for
@@ -102,9 +126,16 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   no WorkManager or JobScheduler jobs. The only exceptions, each the smallest possible:
     - **Chores: exactly one alarm**, inexact (`setWindow`, 10 min window), for the next due chore;
       `Chores.sync` re-arms it after every change and cancels it when there are no chores.
-    - **A boot receiver only while chores exist**: `BootReceiver` is disabled in the manifest and
-      enabled/disabled by `Chores.sync` (PackageManager); it re-arms the alarm after a reboot, a clock or
-      time zone change, or an update.
+    - **A boot receiver only while chores or alarms exist**: `BootReceiver` is disabled in the manifest
+      and enabled/disabled by `Chores.sync` and `Alarms.sync` (`BootReceiver.update`, PackageManager); it
+      re-arms both after a reboot, a clock or time zone change, an update, or exact alarms allowed.
+    - **Alarms: exactly one alarm clock** (`setAlarmClock`, never `setExact*`) for the next alarm or the
+      snooze. A sunrise adds one exact wake-up at a time (`setExactAndAllowWhileIdle`, not an alarm
+      clock so Quick Settings shows the real time), a 30 s step each until it rings (a short Bluetooth
+      write each, like a Lights step).
+    - **The one service: `AlarmService`, only while an alarm rings** (foreground, with a partial wake
+      lock from its MediaPlayer for the sound). It stops the moment the alarm is stopped or snoozed, and
+      after an hour by itself. NFC reader mode in `AlarmActivity` only while it is in front.
     - **Long waits: one alarm per waiting run** (exact if allowed, else `setAndAllowWhileIdle`); waits up
       to 30 s stay in the run's thread. `ResumeReceiver` continues the run (`goAsync`) and is done.
     - **Bluetooth only during a Lights step** (connect, power on first for every step that shows
@@ -114,8 +145,8 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   `AutomationActivity` is transparent and untouchable, never starts the WebView, starts the run on a
   thread and calls `finish()` when it is over. Nothing keeps running after it.
 - **NFC reader mode only while a scan waits and the UI is in front**: on in `scan`, off on the answer,
-  `cancel` or `handleOnPause` (back on resume only if the scan still waits). No foreground dispatch
-  otherwise.
+  `cancel` or `handleOnPause` (back on resume only if the scan still waits); and in the ringing
+  screen while it is in front. No foreground dispatch otherwise.
 - **Lean APK**: release builds use R8 (`minifyEnabled`) and `shrinkResources`; the icon is vector only
   (no PNG mipmaps, minSdk 26); only the Capacitor plugins used (`@capacitor/app` for Back and resume,
   `@capacitor/preferences`). Add a plugin only when a feature needs it. The release APK is about 1.2 MB (the icon font for native popups).
@@ -130,6 +161,8 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   activity guarded by it, and tags silently do nothing with Beacon closed. That also keeps adb out:
   debug builds start runs through `DebugRunActivity` (`src/debug/`).
 
+- Give an alarm a way to stop other than its tag, the code and the 10-minute Stop (the owner's rule),
+  or arm an alarm with anything but `setAlarmClock`.
 - Edit, copy or shadow a kit file: use an extension point, or change the kit and release it
   (the kit's CLAUDE.md). The kit's update extension point (`updates`) came from this app.
 - Put the keystore or its passwords in the repo. They live in `~/.android/beaconshield-release.jks`,

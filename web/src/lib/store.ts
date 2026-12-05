@@ -5,6 +5,7 @@ import { reactive } from 'vue';
 import { Preferences } from '@capacitor/preferences';
 import { AUTOMATIONS_KEY, migrateAutomation, type Automation } from './actions';
 import { CHORES_KEY, CHORE_DONE_KEY, type Chore } from './chores';
+import { ALARMS_KEY, ALARM_STATE_KEY, armedNow, readAlarm, type Alarm, type AlarmState } from './alarms';
 import { BeaconNfc, type RunEntry } from './nfc';
 import { SCANS_KEY, TAGS_KEY, mergeScans, type SavedTag } from './library';
 import type { Backup } from './backup';
@@ -31,6 +32,9 @@ export const store = reactive({
     runs: [] as RunEntry[],
     /** Native: the values "Remember a value" keeps */
     vars: {} as Record<string, string>,
+    alarms: [] as Alarm[],
+    /** Native: when each alarm rang, the snooze, the one ringing */
+    alarmState: { rang: {} } as AlarmState,
     /** The light strip automations drive (picked in Settings) */
     light: null as Light | null,
 });
@@ -46,17 +50,19 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function loadStore() {
-    const [tags, automations, scans, chores, light] = await Promise.all([
+    const [tags, automations, scans, chores, light, alarms] = await Promise.all([
         readJson<SavedTag[]>(TAGS_KEY, []),
         readJson<unknown[]>(AUTOMATIONS_KEY, []),
         readJson<Record<string, number>>(SCANS_KEY, {}),
         readJson<Chore[]>(CHORES_KEY, []),
         readJson<Light | null>(LIGHT_KEY, null),
+        readJson<unknown[]>(ALARMS_KEY, []),
     ]);
     store.tags = mergeScans(tags, scans);
     const migrated = automations.map(migrateAutomation).filter((a): a is Automation => !!a);
     store.automations = migrated;
     store.chores = chores;
+    store.alarms = (Array.isArray(alarms) ? alarms : []).map(readAlarm).filter((a): a is Alarm => !!a);
     store.light = light;
     void Preferences.remove({ key: OLD_PRINTER_KEY });
     await refreshNative();
@@ -65,16 +71,18 @@ export async function loadStore() {
     if (automations.some((a) => !(a as { v?: number }).v)) await saveAutomations();
 }
 
-/** What the native side wrote while Beacon was closed: runs, values, chores done. */
+/** What the native side wrote while Beacon was closed: runs, values, chores done, alarms rung. */
 export async function refreshNative() {
-    const [runs, vars, done] = await Promise.all([
+    const [runs, vars, done, alarmState] = await Promise.all([
         readJson<RunEntry[]>(RUNS_KEY, []),
         readJson<Record<string, string>>(VARS_KEY, {}),
         readJson<Record<string, number[]>>(CHORE_DONE_KEY, {}),
+        readJson<AlarmState>(ALARM_STATE_KEY, { rang: {} }),
     ]);
     store.runs = runs;
     store.vars = vars;
     store.choreDone = done;
+    store.alarmState = { ...alarmState, rang: alarmState.rang ?? {} };
 }
 
 /** The native side may have scanned tags while Beacon was in the background. */
@@ -149,6 +157,33 @@ export async function markChoreDone(id: string) {
 
 export const lastDone = (id: string) => store.choreDone[id]?.slice(-1)[0] ?? null;
 
+const saveAlarms = async () => {
+    await Preferences.set({ key: ALARMS_KEY, value: JSON.stringify(store.alarms) });
+    await BeaconNfc.syncAlarms().catch(() => {});
+    await refreshNative();
+};
+
+/** Saved: it counts from now (a time that just passed waits for its next day). */
+export async function putAlarm(a: Alarm) {
+    const saved = armedNow(a);
+    const i = store.alarms.findIndex((x) => x.id === a.id);
+    if (i >= 0) store.alarms[i] = saved;
+    else store.alarms.push(saved);
+    await saveAlarms();
+}
+
+export async function setAlarmOn(id: string, on: boolean) {
+    const i = store.alarms.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    store.alarms[i] = on ? armedNow({ ...store.alarms[i]!, enabled: true }) : { ...store.alarms[i]!, enabled: false };
+    await saveAlarms();
+}
+
+export async function removeAlarm(id: string) {
+    store.alarms = store.alarms.filter((a) => a.id !== id);
+    await saveAlarms();
+}
+
 export async function setLight(l: Light | null) {
     store.light = l;
     if (l) await Preferences.set({ key: LIGHT_KEY, value: JSON.stringify(l) });
@@ -169,5 +204,6 @@ export async function restoreBackup(b: Backup) {
     store.tags = b.tags;
     store.automations = b.automations;
     store.chores = b.chores;
-    await Promise.all([saveTags(), saveAutomations(), saveChores()]);
+    store.alarms = b.alarms ?? [];
+    await Promise.all([saveTags(), saveAutomations(), saveChores(), saveAlarms()]);
 }

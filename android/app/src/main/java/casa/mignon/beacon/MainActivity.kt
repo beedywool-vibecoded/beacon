@@ -2,6 +2,7 @@ package casa.mignon.beacon
 
 import android.content.Intent
 import android.os.Bundle
+import casa.mignon.beacon.alarms.Alarms
 import casa.mignon.beacon.chores.Chores
 import com.getcapacitor.BridgeActivity
 import org.json.JSONObject
@@ -14,8 +15,11 @@ class MainActivity : BridgeActivity() {
         registerPlugin(BeaconNfcPlugin::class.java)
         super.onCreate(savedInstanceState)
         pendingPath = intent?.getStringExtra(EXTRA_PATH)
-        // The chore alarm and notifications, in case Android dropped them (an app update clears alarms)
-        Thread { runCatching { Chores.sync(applicationContext) } }.start()
+        // The chore alarm, the alarm clock and the chore notifications, in case Android dropped them (an app update clears alarms)
+        Thread {
+            runCatching { Chores.sync(applicationContext) }
+            runCatching { Alarms.sync(applicationContext) }
+        }.start()
     }
 
     override fun onNewIntent(intent: Intent) {

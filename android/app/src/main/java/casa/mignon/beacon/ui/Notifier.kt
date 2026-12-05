@@ -112,5 +112,18 @@ object Notifier {
         c.getSystemService(NotificationManager::class.java).notify("open", id, n)
     }
 
+    /** An alarm rang an hour with nobody there: it went quiet, one line says so. */
+    fun alarmTimedOut(c: Context, name: String) {
+        channels(c)
+        val n = builder(c, STEPS)
+            .setSmallIcon(smallIcon(c, "alarm"))
+            .setContentTitle(name.ifEmpty { "Alarm" })
+            .setContentText("Stopped after ringing for an hour.")
+            .setContentIntent(openApp(c, "/alarms", 7101))
+            .setAutoCancel(true)
+            .build()
+        c.getSystemService(NotificationManager::class.java).notify("alarm", 7101, n)
+    }
+
     fun cancelConfirm(c: Context, id: Int) = c.getSystemService(NotificationManager::class.java).cancel("confirm", id)
 }

@@ -4,6 +4,7 @@ import { backupName, makeBackup, parseBackup } from './backup.ts';
 import { pwaLink } from './pwas.ts';
 import { ago, mergeScans } from './library.ts';
 import { migrateAutomation } from './actions.ts';
+import { newAlarm } from './alarms.ts';
 
 const tag = { uid: '04:A2', name: 'Door', place: 'Hall', icon: 'door', type: 'NTAG215', lastScanned: 5 };
 const auto = migrateAutomation({
@@ -96,4 +97,12 @@ test('a web app link is its address plus the page', () => {
     assert.equal(pwaLink('https://photos.test/', ''), 'https://photos.test');
     assert.equal(pwaLink('https://photos.test', 'album/1'), 'https://photos.test/album/1');
     assert.equal(pwaLink('https://photos.test', '/settings'), 'https://photos.test/settings');
+});
+
+test('alarms travel in the backup; an older backup has none', () => {
+    const alarm = { ...newAlarm(7), id: 'al', tagUid: '04:A2', tagName: 'Door', days: [1, 5], name: 'Work' };
+    const b = makeBackup([tag], [auto], [chore], new Date('2026-12-05T10:00:00Z'), {}, [], [alarm]);
+    assert.deepEqual(parseBackup(JSON.stringify(b)).alarms, [alarm]);
+    const { alarms: _gone, ...old } = b;
+    assert.deepEqual(parseBackup(JSON.stringify(old)).alarms, []);
 });

@@ -130,6 +130,10 @@ export const ICONS = {
     payments: 'payments',
     server: 'dns',
     restart: 'restart_alt',
+    // Alarms
+    snooze: 'snooze',
+    sunrise: 'wb_twilight',
+    tagLost: 'help',
 } as const satisfies IconMap;
 
 declare module '@beedywool/kit/lib/icons' {

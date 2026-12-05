@@ -199,7 +199,9 @@ export type Need =
     | 'localNetwork'
     | 'callPhone'
     | 'sendSms'
-    | 'light';
+    | 'light'
+    | 'exactAlarm'
+    | 'fullScreen';
 
 /** One tile of "Add a step": a kind of step, maybe with some fields set already. */
 export interface StepEntry {
@@ -996,6 +998,8 @@ export const NEED_TEXT: Record<Need, { label: string; hint: string; icon: IconNa
     localNetwork: { label: 'Devices on your network', hint: 'For web requests to devices at home.', icon: 'devices' },
     callPhone: { label: 'Phone calls', hint: 'To call without asking.', icon: 'call' },
     sendSms: { label: 'Text messages', hint: 'To send without asking.', icon: 'sms' },
+    exactAlarm: { label: 'Alarms on time', hint: 'Alarms, long waits and chores to the minute.', icon: 'alarm' },
+    fullScreen: { label: 'Alarm screen', hint: 'Shows a ringing alarm over the lock screen.', icon: 'alarm' },
 };
 
 /** Variable names a list of steps sets (for the hints under text fields). */

@@ -2,6 +2,7 @@
 // person saves where they like and opens again on a new phone. No Vue here: node tests import it.
 import { migrateAutomation, type Automation } from './actions.ts';
 import type { Chore } from './chores.ts';
+import { readAlarm, type Alarm } from './alarms.ts';
 import type { SavedTag } from './library';
 import type { AppLink } from './appLinks.ts';
 import { readWebApps, type WebApp } from './pwas.ts';
@@ -18,6 +19,8 @@ export interface Backup {
     apps?: Record<string, AppLink>;
     /** Your web apps (Settings → Apps), since 0.3.1 */
     webApps?: WebApp[];
+    /** Alarms, since 0.4.0 */
+    alarms?: Alarm[];
 }
 
 export function makeBackup(
@@ -26,9 +29,10 @@ export function makeBackup(
     chores: Chore[] = [],
     now = new Date(),
     apps: Record<string, AppLink> = {},
-    webApps: WebApp[] = []
+    webApps: WebApp[] = [],
+    alarms: Alarm[] = []
 ): Backup {
-    return { app: 'beacon', version: 2, saved: now.toISOString(), tags, automations, chores, apps, webApps };
+    return { app: 'beacon', version: 2, saved: now.toISOString(), tags, automations, chores, apps, webApps, alarms };
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -77,6 +81,7 @@ export function parseBackup(text: string): Backup {
         chores,
         apps: readApps(data.apps),
         webApps: readWebApps(data.webApps),
+        alarms: (Array.isArray(data.alarms) ? data.alarms : []).map(readAlarm).filter((a): a is Alarm => !!a),
     };
 }
 

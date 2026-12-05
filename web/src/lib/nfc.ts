@@ -78,6 +78,8 @@ export interface Permissions {
     exactAlarm: boolean;
     /** Installing APKs (the update in About): Android's "Install unknown apps" for Beacon */
     installApps: boolean;
+    /** The ringing alarm over the lock screen (Android 14+ asks for it) */
+    fullScreen: boolean;
 }
 
 export type PermissionName = keyof Permissions;
@@ -135,6 +137,10 @@ export interface BeaconNfcPlugin {
     syncChores(): Promise<void>;
     /** Marks a chore done now */
     choreDone(o: { id: string }): Promise<void>;
+    /** Alarms changed: the native side arms its one alarm clock again */
+    syncAlarms(): Promise<void>;
+    /** Android's alarm sound picker: '' = the phone's alarm sound; null uri when cancelled */
+    pickRingtone(o: { uri: string }): Promise<{ uri: string | null; name?: string }>;
     /** Apps that offer shortcuts to pick from */
     shortcutApps(): Promise<{ apps: ShortcutApp[] }>;
     /** Opens an app's shortcut maker; null when cancelled or when the app keeps them for launchers */
