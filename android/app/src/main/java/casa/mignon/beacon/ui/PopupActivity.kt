@@ -43,6 +43,10 @@ class PopupActivity : Activity() {
         pal = Palette.of(this)
         // The scrim goes under the status and navigation bars too
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
         build(intent)
     }
 
@@ -55,8 +59,12 @@ class PopupActivity : Activity() {
 
     private fun build(i: Intent) {
         val kind = i.getStringExtra(EXTRA_KIND) ?: "show"
+        // Nothing to show (a launch without extras, a task brought back after an update): no blank card
+        if (kind == "show" && i.getStringExtra(EXTRA_TITLE).isNullOrEmpty() && i.getStringExtra(EXTRA_TEXT).isNullOrEmpty()) {
+            finish()
+            return
+        }
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(115, 0, 0, 0))
             setOnClickListener { if (kind != "confirm") finish() }
         }
         val card = LinearLayout(this).apply {
