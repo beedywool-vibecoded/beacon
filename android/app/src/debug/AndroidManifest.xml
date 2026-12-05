@@ -9,4 +9,16 @@
     <uses-permission
         android:name="casa.mignon.shield.permission.CONTROL"
         tools:node="remove" />
+
+    <!-- Debug only: run an automation or mark a chore done without a tag, from adb (README). The NFC
+         activity itself is guarded by DISPATCH_NFC_MESSAGE, so adb can't start it directly. -->
+    <application>
+        <activity
+            android:name="casa.mignon.beacon.DebugRunActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/AutomationTheme" />
+    </application>
 </manifest>

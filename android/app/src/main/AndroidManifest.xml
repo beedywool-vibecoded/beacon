@@ -110,11 +110,15 @@
         </activity>
 
         <!-- Tag automations, even with Beacon closed: only tags carrying Beacon's own record start it.
-             Transparent, own task, not in recents, never starts the WebView. -->
+             Transparent, own task, not in recents, never starts the WebView.
+             DISPATCH_NFC_MESSAGE: Android 17 (target 37) hands an NFC intent only to an activity guarded
+             by it (only the NFC service holds it). Beacon's own notifications and popups still start it
+             (same app); `adb shell am start` can't: debug builds use DebugRunActivity instead. -->
         <activity
             android:name=".AutomationActivity"
             android:excludeFromRecents="true"
             android:exported="true"
+            android:permission="android.permission.DISPATCH_NFC_MESSAGE"
             android:launchMode="singleTask"
             android:noHistory="true"
             android:taskAffinity=""
