@@ -11,21 +11,16 @@ import androidx.core.content.FileProvider
 import android.Manifest
 import android.app.AlarmManager
 import android.os.Build
-import android.provider.OpenableColumns
 import casa.mignon.beacon.automation.AndroidEffects
 import casa.mignon.beacon.automation.Runner
+import casa.mignon.beacon.automation.Shield
 import casa.mignon.beacon.automation.Steps
 import casa.mignon.beacon.automation.readNBytesCompat
 import casa.mignon.beacon.chores.Chores
 import casa.mignon.beacon.lights.BleLight
-import casa.mignon.beacon.print.FileJob
-import casa.mignon.beacon.print.Jobs
-import casa.mignon.beacon.print.Paper
-import casa.mignon.beacon.print.PrintException
 import com.getcapacitor.PermissionState
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import java.time.LocalDateTime
 import casa.mignon.beacon.nfc.Op
 import casa.mignon.beacon.nfc.ScanError
 import casa.mignon.beacon.nfc.TagInfo
@@ -213,6 +208,16 @@ class BeaconNfcPlugin : Plugin() {
             .put("callPhone", has(Manifest.permission.CALL_PHONE))
             .put("sendSms", has(Manifest.permission.SEND_SMS))
             .put("exactAlarm", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
+            .put("installApps", context.packageManager.canRequestPackageInstalls())
+    }
+
+    /** Shield (the sibling app): installed, and whether Beacon holds the permission to control it. */
+    @PluginMethod
+    fun shieldStatus(call: PluginCall) {
+        val installed = try {
+            context.packageManager.getPackageInfo(Shield.PACKAGE, 0); true
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) { false }
+        call.resolve(JSObject().put("installed", installed).put("linked", installed && has(Shield.PERMISSION)))
     }
 
     @PluginMethod
@@ -234,6 +239,7 @@ class BeaconNfcPlugin : Plugin() {
         val page = when (name) {
             "dnd" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
             "writeSettings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
+            "installApps" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
             "exactAlarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
             // Notifications turned off in Android's settings: no dialog any more, its page instead
             "notifications" -> if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
@@ -336,45 +342,6 @@ class BeaconNfcPlugin : Plugin() {
         val label = data?.getStringExtra(Intent.EXTRA_SHORTCUT_NAME).orEmpty()
         // Newer apps answer with a pin request only a launcher may accept: nothing Beacon can keep
         call.resolve(JSObject().put("shortcut", target?.toUri(Intent.URI_INTENT_SCHEME) ?: JSONObject.NULL).put("label", label))
-    }
-
-    @PluginMethod
-    fun encodeFile(call: PluginCall) {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
-        startActivityForResult(call, intent, "onPrintFile")
-    }
-
-    @ActivityCallback
-    private fun onPrintFile(call: PluginCall?, result: ActivityResult) {
-        call ?: return
-        val uri = result.data?.data ?: return call.resolve(JSObject().put("job", JSONObject.NULL))
-        val gray = call.getBoolean("gray", true) ?: true
-        val copies = call.getInt("copies", 1) ?: 1
-        Thread {
-            try {
-                val cr = context.contentResolver
-                val mime = cr.getType(uri)
-                val name = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst()) c.getString(0) else null
-                } ?: "File"
-                val r = FileJob.encode(context, uri, mime, FileJob.Options(!gray, Paper.A4, copies), name, LocalDateTime.now())
-                val job = Jobs.save(context, r.bytes)
-                call.resolve(JSObject().put("job", job).put("file", name).put("pages", r.pages))
-            } catch (e: PrintException) {
-                call.reject(e.message, "io")
-            } catch (e: Exception) {
-                call.reject("This file could not be read.", "io")
-            }
-        }.start()
-    }
-
-    @PluginMethod
-    fun dropJob(call: PluginCall) {
-        call.getString("job")?.let { Jobs.drop(context, it) }
-        call.resolve()
     }
 
     /** The page a notification opened Beacon at, once ("/chores"), or null. */

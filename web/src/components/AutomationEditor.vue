@@ -53,7 +53,6 @@ const ICONS: IconName[] = [
         'alarm',
         'lightbulb',
         'shield',
-        'print',
         'school',
         'walk',
         'kitchen',

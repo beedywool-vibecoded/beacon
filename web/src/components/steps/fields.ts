@@ -2,19 +2,7 @@
 import type { Step, StepType } from '@/lib/steps';
 
 const NO_FIELDS: StepType[] = ['stop', 'read_tag'];
-const BIG: StepType[] = [
-    'if',
-    'repeat',
-    'http',
-    'intent',
-    'notify',
-    'popup',
-    'print_page',
-    'print_file',
-    'lights',
-    'sms',
-    'shortcut',
-];
+const BIG: StepType[] = ['if', 'repeat', 'http', 'intent', 'notify', 'popup', 'lights', 'sms', 'shortcut'];
 
 /** A step with nothing to choose is added straight away (Play, Next track, Stop here…). */
 export function hasFields(s: Step): boolean {

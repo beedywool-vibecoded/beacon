@@ -15,7 +15,6 @@ import RunLogDialog from '@/components/RunLogDialog.vue';
 import NfcNotice from '@/components/NfcNotice.vue';
 import { automationIcon, newAutomation, type Automation } from '@/lib/actions';
 import { fromTemplate, type Template } from '@/lib/gallery';
-import { allSteps } from '@/lib/steps';
 import { sentence } from '@/lib/sentence';
 import { ago } from '@/lib/library';
 import { BeaconNfc } from '@/lib/nfc';
@@ -110,7 +109,6 @@ async function remove(a: Automation) {
     const tags = store.tags.filter((t) => t.automation === a.id).length;
     const text = tags ? 'Tags written with it will do nothing.' : "This can't be undone.";
     if (!(await confirmDelete(a.name, text))) return;
-    for (const s of allSteps(a.turns.flat())) if (s.job) void BeaconNfc.dropJob({ job: s.job });
     await removeAutomation(a.id);
     toast('Deleted.');
 }
@@ -164,7 +162,7 @@ const anyRuns = computed(() => store.runs.length > 0);
             <AppMark :size="72" />
             <h2>No automations yet</h2>
             <p class="muted">
-                A tag can dim the lights, silence the phone, print a list and more, even with Beacon closed.
+                A tag can dim the lights, silence the phone, open an app and more, even with Beacon closed.
             </p>
             <button type="button" class="btn btn-filled btn-lg st" @click="create">
                 <Icon name="plus" :size="18" /> New automation

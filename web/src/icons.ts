@@ -93,10 +93,6 @@ export const ICONS = {
     power: 'power_settings_new',
     effect: 'auto_awesome',
     white: 'wb_incandescent',
-    pdf: 'picture_as_pdf',
-    page: 'article',
-    qr: 'qr_code_2',
-    checklist: 'checklist',
     // Conditions
     days: 'calendar_month',
     battery: 'battery_5_bar',
@@ -125,8 +121,6 @@ export const ICONS = {
     failed: 'cancel',
     runLog: 'receipt_long',
     scanBle: 'bluetooth_searching',
-    printer: 'print_connect',
-    filePick: 'attach_file',
 } as const satisfies IconMap;
 
 declare module '@beedywool/kit/lib/icons' {

@@ -33,18 +33,11 @@ import casa.mignon.beacon.Store
 import casa.mignon.beacon.chores.Chores
 import casa.mignon.beacon.lights.BleLight
 import casa.mignon.beacon.lights.Elk
-import casa.mignon.beacon.print.Jobs
-import casa.mignon.beacon.print.PageRender
-import casa.mignon.beacon.print.PageSpec
-import casa.mignon.beacon.print.Paper
-import casa.mignon.beacon.print.RawPrinter
 import casa.mignon.beacon.ui.Notifier
 import casa.mignon.beacon.ui.PopupActivity
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -104,9 +97,7 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
             "read_tag" -> readTag(ctx, step.bool("copy", true))
             "chore_done" -> if (Chores.markDone(c, step.str("chore"))) Outcome.OK else Outcome.fail("Chore not found")
             "lights" -> lights(step)
-            "print_file" -> printFile(step)
-            "print_page" -> printPage(step, t)
-            else -> Outcome.fail("Unknown step")
+            else -> Outcome.GONE
         }
     }
 
@@ -417,6 +408,8 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
     private fun http(s: Step, ctx: RunContext): Outcome {
         val url = ctx.text(s.str("url")).trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) return Outcome.fail("The address starts with https://")
+        // Android 17 blocks devices on the home network without its permission: say so instead of a timeout
+        if (Build.VERSION.SDK_INT >= 37 && !granted(LOCAL_NETWORK) && isLocalHost(URL(url).host)) return Outcome.fail("Needs access to devices on your network")
         val conn = URL(url).openConnection() as HttpURLConnection
         val timeout = s.int("timeout", 10).coerceIn(1, 60) * 1000
         conn.connectTimeout = timeout
@@ -446,6 +439,14 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
         ctx.run["http.status"] = code.toString()
         ctx.run["http.body"] = text
         return if (code in 200..399) Outcome(true, "$code") else Outcome.fail("The server answered $code")
+    }
+
+    private fun isLocalHost(host: String): Boolean {
+        val h = host.lowercase().trim('[', ']')
+        if (h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home.arpa")) return true
+        val p = h.split('.').mapNotNull { it.toIntOrNull() }
+        if (p.size == 4) return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31) || (p[0] == 169 && p[1] == 254)
+        return ':' in h && (h.startsWith("fe80:") || h.startsWith("fd") || h.startsWith("fc"))
     }
 
     private fun intent(s: Step, fill: (String) -> String): Outcome {
@@ -515,7 +516,7 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
         return Outcome.OK
     }
 
-    // --- Lights and print --------------------------------------------------------------------
+    // --- Lights --------------------------------------------------------------------------
 
     private fun lights(s: Step): Outcome {
         val strip = Store.json(c, Store.LIGHT)
@@ -532,55 +533,11 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
         }
     }
 
-    private fun printerOf(s: Step): Pair<String, Int> {
-        val saved = Store.json(c, Store.PRINTER)
-        val own = s.str("printer").trim()
-        val host = own.ifEmpty { saved.optString("host").ifEmpty { DEFAULT_PRINTER } }
-        // "192.168.1.66:9100" in the step's own field
-        val colon = host.lastIndexOf(':')
-        if (colon > 0 && host.substring(colon + 1).toIntOrNull() != null) return host.substring(0, colon) to host.substring(colon + 1).toInt()
-        return host to saved.optInt("port", 9100).takeIf { it in 1..65535 }.let { it ?: 9100 }
-    }
-
-    private fun localNetworkAllowed() = Build.VERSION.SDK_INT < 37 || granted(LOCAL_NETWORK)
-
-    private fun sendJob(s: Step, bytes: ByteArray): Outcome {
-        if (!localNetworkAllowed()) return Outcome.fail("Needs local network access")
-        val (host, port) = printerOf(s)
-        return try {
-            RawPrinter.send(host, port, bytes)
-            Outcome(true, "Sent to $host")
-        } catch (e: java.io.IOException) {
-            Outcome.fail("The printer at $host did not answer")
-        }
-    }
-
-    private fun printFile(s: Step): Outcome {
-        val bytes = Jobs.read(c, s.str("job")) ?: return Outcome.fail("Choose the file again")
-        return sendJob(s, bytes)
-    }
-
-    private fun printPage(s: Step, fill: (String) -> String): Outcome {
-        val mode = s.str("mode", "note")
-        val now = LocalDateTime.now()
-        val spec = PageSpec(
-            title = fill(s.str("title")),
-            body = if (mode == "note") fill(s.str("text")) else "",
-            items = if (mode == "checklist") s.strings("items").map(fill).filter { it.isNotBlank() } else emptyList(),
-            qr = if (mode == "qr") fill(s.str("qr")) else "",
-            dateLine = if (s.bool("date", true)) now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm")) else "",
-            paper = Paper.A4,
-        )
-        val bytes = PageRender.encode(spec, spec.title.ifBlank { "Beacon" }, now)
-        return sendJob(s, bytes)
-    }
-
     companion object {
         const val TASKER = "net.dinglisch.android.taskerm"
         const val TASKER_PERMISSION = "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
-        /** Android 17's permission for talking to devices on the home network (the printer) */
+        /** Android 17's permission for talking to devices on the home network (a web request to a LAN address) */
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-        const val DEFAULT_PRINTER = "192.168.1.66"
     }
 }
 

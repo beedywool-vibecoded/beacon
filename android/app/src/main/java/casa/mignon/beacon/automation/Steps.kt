@@ -51,6 +51,10 @@ data class Automation(
 )
 
 object Steps {
+    /** Step types Beacon had and removed (printing, 0.2.0 only): a stored one is skipped, said in the run log */
+    val REMOVED = setOf("print_file", "print_page")
+    const val GONE_NOTE = "This step isn't available anymore"
+
     const val KEY = "beacon.automations"
 
     fun parseAll(json: String?): List<Automation> {

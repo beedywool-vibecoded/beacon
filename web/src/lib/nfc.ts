@@ -76,6 +76,8 @@ export interface Permissions {
     sendSms: boolean;
     /** Long waits and chores on time; without it Android may run them a few minutes late */
     exactAlarm: boolean;
+    /** Installing APKs (the update in About): Android's "Install unknown apps" for Beacon */
+    installApps: boolean;
 }
 
 export type PermissionName = keyof Permissions;
@@ -104,13 +106,6 @@ export interface BleDevice {
     address: string;
     name: string;
     rssi: number;
-}
-
-export interface EncodedFile {
-    /** Id of the stored job (the printer's own language, ready to send) */
-    job: string;
-    file: string;
-    pages: number;
 }
 
 export interface ShortcutApp {
@@ -144,10 +139,8 @@ export interface BeaconNfcPlugin {
     shortcutApps(): Promise<{ apps: ShortcutApp[] }>;
     /** Opens an app's shortcut maker; null when cancelled or when the app keeps them for launchers */
     makeShortcut(o: { component: string }): Promise<{ shortcut: string | null; label: string }>;
-    /** Picks a PDF or a picture and turns it into a print job once */
-    encodeFile(o: { gray: boolean; copies: number }): Promise<EncodedFile | null>;
-    /** Removes a stored print job (its step was deleted) */
-    dropJob(o: { job: string }): Promise<void>;
+    /** Shield, the sibling app: installed, and Beacon allowed to switch it (same signing key) */
+    shieldStatus(): Promise<{ installed: boolean; linked: boolean }>;
     /** The page a notification opened Beacon at ("/chores"), once; null otherwise */
     pendingPath(): Promise<{ path: string | null }>;
     /** Saves a text file where the person chooses (system file picker) */

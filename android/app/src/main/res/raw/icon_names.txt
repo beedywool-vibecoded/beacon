@@ -35,7 +35,6 @@ car directions_car
 censor visibility_off
 charging battery_charging_full
 check check
-checklist checklist
 chevron expand_more
 chevronLeft chevron_left
 chevronRight chevron_right
@@ -71,7 +70,6 @@ external open_in_new
 failed cancel
 feed pet_supplies
 fileAgain upload_file
-filePick attach_file
 filters photo_filter
 fingerprint fingerprint
 flashlight flashlight_on
@@ -131,12 +129,10 @@ nfc nfc
 nfcPanel nfc
 offline cloud_off
 oval circle
-page article
 palette palette
 party celebration
 password password
 pause pause
-pdf picture_as_pdf
 pen stylus
 person person
 personAdd person_add
@@ -155,10 +151,8 @@ popup web_asset
 power power_settings_new
 previous skip_previous
 print print
-printer print_connect
 profile account_circle
 pwa install_mobile
-qr qr_code_2
 quality hd
 random shuffle
 readTag tag

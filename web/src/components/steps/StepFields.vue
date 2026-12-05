@@ -8,7 +8,6 @@ import AppsFields from './AppsFields.vue';
 import WebFields from './WebFields.vue';
 import ShowFields from './ShowFields.vue';
 import LogicFields from './LogicFields.vue';
-import PrintFields from './PrintFields.vue';
 import { entryOf, type Step } from '@/lib/steps';
 
 const s = defineModel<Step>({ required: true });
@@ -24,5 +23,4 @@ const cat = computed(() => entryOf(s.value).cat);
     <WebFields v-else-if="cat === 'web'" v-model="s" :advanced="advanced" />
     <ShowFields v-else-if="cat === 'show'" v-model="s" :advanced="advanced" />
     <LogicFields v-else-if="cat === 'logic'" v-model="s" :advanced="advanced" :problems="problems" />
-    <PrintFields v-else-if="cat === 'print'" v-model="s" :advanced="advanced" />
 </template>

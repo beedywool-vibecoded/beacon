@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Editing one step: its few fields, then "More options" (only if…, what a failure does, and the
 // step's own details: HTTP headers, intent extras…). A small step floats; a big one ("Only if…",
-// a web request, a printed page) takes the full screen on a phone.
+// a web request, a notification) takes the full screen on a phone.
 import { computed, ref, watch } from 'vue';
 import M3Dialog from '@beedywool/kit/components/M3Dialog.vue';
 import M3FullscreenDialog from '@beedywool/kit/components/M3FullscreenDialog.vue';
@@ -13,7 +13,7 @@ import ConditionList from './ConditionList.vue';
 import ChoiceGroup from '../ChoiceGroup.vue';
 import IconChip from '../IconChip.vue';
 import { isBig } from './fields';
-import { cloneStep, entryOf, stepIcon, stepProblem, type Step } from '@/lib/steps';
+import { cloneStep, entryOf, isGone, stepIcon, stepProblem, type Step } from '@/lib/steps';
 import { sentence } from '@/lib/sentence';
 
 const open = defineModel<boolean>({ required: true });
@@ -36,6 +36,8 @@ watch(
 const big = computed(() => isBig(edit.value));
 const title = computed(() => entryOf(edit.value).label);
 const problem = computed(() => stepProblem(edit.value));
+// A step this version doesn't have (printing, removed in 0.2.1): nothing to edit, only Remove
+const gone = computed(() => isGone(edit.value));
 const ERRORS = [
     { value: 'default', label: 'Usual' },
     { value: 'stop', label: 'Stop' },
@@ -83,8 +85,9 @@ async function beforeClose() {
                 <IconChip :name="stepIcon(edit)" :size="48" />
                 <span class="sen">{{ sentence(edit) }}</span>
             </div>
-            <StepFields v-model="edit" :problems="tried" />
-            <M3Expand class="more">
+            <p v-if="gone" class="muted gone">Beacon can’t do this anymore. Tags skip it and run the other steps.</p>
+            <StepFields v-if="!gone" v-model="edit" :problems="tried" />
+            <M3Expand v-if="!gone" class="more">
                 <template #summary>
                     <Icon name="tune" :size="20" />
                     <span class="grow">More options</span>
@@ -117,6 +120,9 @@ async function beforeClose() {
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+.gone {
+    margin: 0;
 }
 .what {
     display: flex;

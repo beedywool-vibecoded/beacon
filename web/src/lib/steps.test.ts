@@ -8,9 +8,13 @@ import {
     conditionSentence,
     duration,
     entryOf,
+    isGone,
+    isLocalUrl,
+    stepNeeds,
     newStep,
     stepProblem,
     stepSentence,
+    type Step,
 } from './steps.ts';
 
 test('every entry makes a step with a sentence and a known category', () => {
@@ -82,4 +86,33 @@ test('a clone with fresh ids changes every nested id', () => {
     assert.notEqual(c.id, r.id);
     assert.notEqual(c.steps![0]!.id, r.steps![0]!.id);
     assert.equal(allSteps([r]).length, 2);
+});
+
+test('a step type Beacon no longer has (printing) reads as gone, with no problem', () => {
+    const old = { id: 'p1', type: 'print_page', title: 'List' } as unknown as Step;
+    assert.ok(isGone(old));
+    assert.equal(stepSentence(old), 'This step isn’t available anymore');
+    assert.equal(stepProblem(old), null);
+    assert.ok(!isGone(newStep('toast')));
+});
+
+test('web requests to the home network need local network access', () => {
+    for (const u of [
+        'http://192.168.1.20/on',
+        'http://10.0.0.5:8080',
+        'https://172.20.1.1',
+        'http://hub.local/x',
+        'http://[fd00::1]/',
+    ])
+        assert.ok(isLocalUrl(u), u);
+    for (const u of [
+        'https://example.com',
+        'https://fdroid.org',
+        'http://172.32.0.1',
+        'https://{host}/x',
+        'ftp://10.0.0.1',
+    ])
+        assert.ok(!isLocalUrl(u), u);
+    assert.deepEqual(stepNeeds([{ ...newStep('http'), url: 'http://192.168.1.9/' }]), ['localNetwork']);
+    assert.deepEqual(stepNeeds([{ ...newStep('http'), url: 'https://example.com' }]), []);
 });

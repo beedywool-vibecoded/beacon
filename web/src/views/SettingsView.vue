@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings: the kit's page without sign-in (General only: Appearance, then Beacon's cards, About with
 // the GitHub releases check). Beacon's cards: Phone access (NFC and what Android allows steps),
-// Light strip, Printer, Remembered values, and Backup (everything Beacon keeps, as one file).
+// Light strip, Remembered values, and Backup (everything Beacon keeps, as one file).
 import { computed, onMounted, ref } from 'vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import SettingsPage from '@beedywool/kit/components/SettingsPage.vue';
@@ -9,7 +9,6 @@ import { toast } from '@beedywool/kit/lib/ui';
 import { confirmAction } from '@beedywool/kit/lib/confirm';
 import { BeaconNfc, type PermissionName, type Permissions } from '@/lib/nfc';
 import LightCard from '@/components/LightCard.vue';
-import PrinterCard from '@/components/PrinterCard.vue';
 import { NEED_TEXT } from '@/lib/steps';
 import { nfc, readNfcState } from '@/lib/nfcState';
 import { backupName, makeBackup, parseBackup } from '@/lib/backup';
@@ -134,7 +133,6 @@ async function importBackup() {
                 </div>
             </section>
             <LightCard />
-            <PrinterCard />
             <section class="card">
                 <div class="card-head">
                     <Icon name="variable" />

@@ -14,15 +14,11 @@ export interface Light {
     address: string;
     name: string;
 }
-export interface Printer {
-    host: string;
-    port: number;
-}
-export const DEFAULT_PRINTER = '192.168.1.66';
 export const RUNS_KEY = 'beacon.runs';
 export const VARS_KEY = 'beacon.vars';
 export const LIGHT_KEY = 'beacon.light';
-export const PRINTER_KEY = 'beacon.printer';
+/** 0.2.0 kept the printer's address here; printing is gone (0.2.1): removed on load */
+const OLD_PRINTER_KEY = 'beacon.printer';
 
 export const store = reactive({
     loaded: false,
@@ -37,8 +33,6 @@ export const store = reactive({
     vars: {} as Record<string, string>,
     /** The light strip automations drive (picked in Settings) */
     light: null as Light | null,
-    /** The printer print steps send to */
-    printer: { host: DEFAULT_PRINTER, port: 9100 } as Printer,
 });
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -52,20 +46,19 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function loadStore() {
-    const [tags, automations, scans, chores, light, printer] = await Promise.all([
+    const [tags, automations, scans, chores, light] = await Promise.all([
         readJson<SavedTag[]>(TAGS_KEY, []),
         readJson<unknown[]>(AUTOMATIONS_KEY, []),
         readJson<Record<string, number>>(SCANS_KEY, {}),
         readJson<Chore[]>(CHORES_KEY, []),
         readJson<Light | null>(LIGHT_KEY, null),
-        readJson<Printer | null>(PRINTER_KEY, null),
     ]);
     store.tags = mergeScans(tags, scans);
     const migrated = automations.map(migrateAutomation).filter((a): a is Automation => !!a);
     store.automations = migrated;
     store.chores = chores;
     store.light = light;
-    if (printer?.host) store.printer = printer;
+    void Preferences.remove({ key: OLD_PRINTER_KEY });
     await refreshNative();
     store.loaded = true;
     // 0.1 automations are kept as 0.2 from now on (the native side reads both)
@@ -160,11 +153,6 @@ export async function setLight(l: Light | null) {
     store.light = l;
     if (l) await Preferences.set({ key: LIGHT_KEY, value: JSON.stringify(l) });
     else await Preferences.remove({ key: LIGHT_KEY });
-}
-
-export async function setPrinter(p: Printer) {
-    store.printer = p;
-    await Preferences.set({ key: PRINTER_KEY, value: JSON.stringify(p) });
 }
 
 export async function clearRuns() {

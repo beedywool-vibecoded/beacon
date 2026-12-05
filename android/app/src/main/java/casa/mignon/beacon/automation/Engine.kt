@@ -12,14 +12,16 @@ data class StepResult(val id: String, val type: String, val result: String, val 
 }
 
 /** What an effect answers: done (maybe with a note) or not. Throwing counts as failed too. */
-data class Outcome(val ok: Boolean, val note: String? = null) {
+data class Outcome(val ok: Boolean, val note: String? = null, val skipped: Boolean = false) {
     companion object {
         val OK = Outcome(true)
         fun fail(note: String) = Outcome(false, note)
+        /** A step type this version doesn't have (removed, or from a newer Beacon): passed over, never a failure */
+        val GONE = Outcome(true, Steps.GONE_NOTE, skipped = true)
     }
 }
 
-/** The Android side of the steps (phone, apps, show, lights, print…); tests pass a fake. */
+/** The Android side of the steps (phone, apps, show, lights…); tests pass a fake. */
 interface Effects {
     /** Does one step that isn't logic. May block (Bluetooth, a web request); runs on the engine's thread. */
     fun perform(step: Step, ctx: RunContext): Outcome
@@ -122,6 +124,10 @@ class Engine(
             results += StepResult(s.id, s.type, "skipped")
             return Flow.Next
         }
+        if (s.type in Steps.REMOVED) {
+            results += StepResult(s.id, s.type, "skipped", Steps.GONE_NOTE)
+            return Flow.Next
+        }
         return when (s.type) {
             "stop" -> {
                 results += StepResult(s.id, s.type, "ok")
@@ -169,7 +175,7 @@ class Engine(
         } catch (e: Exception) {
             Outcome.fail(e.message?.takeIf { it.length < 120 } ?: "Failed")
         }
-        results += StepResult(s.id, s.type, if (out.ok) "ok" else "failed", out.note)
+        results += StepResult(s.id, s.type, if (out.skipped) "skipped" else if (out.ok) "ok" else "failed", out.note)
         if (!out.ok && (s.onError ?: onError) == "stop") return Flow.Stop
         return Flow.Next
     }

@@ -38,7 +38,7 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- The printer on the home network (Android 17 asks for it) -->
+    <!-- Web requests to devices on the home network (Android 17 asks for it) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Long waits on time, and the one chore alarm re-armed after a restart -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

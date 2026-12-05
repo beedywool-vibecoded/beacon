@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // "Add a step": a searchable grid of icons, by category (Phone, Media, Lights, Apps, Web, Show,
-// Logic, Your apps, Print). A large floating dialog on a phone.
+// Logic, Your apps). A large floating dialog on a phone.
 import { computed, ref, watch } from 'vue';
 import M3Dialog from '@beedywool/kit/components/M3Dialog.vue';
 import Icon from '@beedywool/kit/components/Icon.vue';

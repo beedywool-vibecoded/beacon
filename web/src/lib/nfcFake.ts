@@ -7,7 +7,6 @@ import { Preferences } from '@capacitor/preferences';
 import type {
     BeaconNfcPlugin,
     BleDevice,
-    EncodedFile,
     InstalledApp,
     NfcState,
     PermissionName,
@@ -99,6 +98,7 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
                 callPhone: false,
                 sendSms: false,
                 exactAlarm: false,
+                installApps: false,
             },
             tap,
         };
@@ -228,11 +228,9 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
     async makeShortcut() {
         return { shortcut: 'intent:#Intent;component=com.google.android.apps.maps/.Nav;end', label: 'Directions home' };
     }
-    async encodeFile(): Promise<EncodedFile | null> {
-        await new Promise((r) => setTimeout(r, 800));
-        return { job: 'fakejob01', file: 'Shopping list.pdf', pages: 2 };
+    async shieldStatus() {
+        return { installed: true, linked: true };
     }
-    async dropJob() {}
     async pendingPath() {
         return { path: null };
     }

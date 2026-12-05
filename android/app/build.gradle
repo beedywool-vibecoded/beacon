@@ -72,7 +72,6 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
     implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation 'com.google.zxing:core:3.5.3' // QR codes on printed pages; R8 keeps only the encoder
     testImplementation "junit:junit:$rootProject.ext.junitVersion"
     // The real org.json for JVM tests (android.jar only has stubs)
     testImplementation "org.json:json:20250517"

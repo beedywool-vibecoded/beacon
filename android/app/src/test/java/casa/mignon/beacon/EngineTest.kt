@@ -64,6 +64,17 @@ class EngineTest {
         assertEquals(listOf("ok", "ok", "ok"), e.results.map { it.result })
     }
 
+    @Test fun removedStepsAreSkippedNotFailed() {
+        // Printing was removed in 0.2.1: a stored print step is passed over, even when errors stop the run
+        val fx = FakeEffects()
+        val e = engine(fx, onError = "stop")
+        val f = e.run(steps("""[{"id":"1","type":"print_page","title":"x"},{"id":"2","type":"vibrate"}]"""))
+        assertEquals(Flow.Next, f)
+        assertEquals(listOf("vibrate"), fx.done)
+        assertEquals("skipped", e.results[0].result)
+        assertEquals(Steps.GONE_NOTE, e.results[0].note)
+    }
+
     @Test fun stopOnErrorOrGoOn() {
         val list = steps("""[{"id":"1","type":"fail"},{"id":"2","type":"vibrate"}]""")
         val a = FakeEffects()

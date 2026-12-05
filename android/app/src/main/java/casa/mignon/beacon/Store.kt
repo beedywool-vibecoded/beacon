@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 // Capacitor Preferences writes to SharedPreferences "CapacitorStorage" with the keys as given: the web
 // side and the native side share them (web/src/lib/store.ts, library.ts). Each key has one writer:
-// the web side writes what the person sets (automations, chores, the strip, the printer), the native
+// the web side writes what the person sets (automations, chores, the strip), the native
 // side what happens (scans, runs, values, turns, chores done).
 object Store {
     private const val FILE = "CapacitorStorage"
@@ -16,7 +16,6 @@ object Store {
     const val VARS = "beacon.vars"
     const val TURNS = "beacon.turns"
     const val LIGHT = "beacon.light"
-    const val PRINTER = "beacon.printer"
     const val THEME = "beacon.theme"
 
     private fun prefs(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)

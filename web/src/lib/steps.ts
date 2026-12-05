@@ -54,9 +54,6 @@ export type StepType =
     | 'set_var'
     | 'chore_done'
     | 'stop'
-    // Print
-    | 'print_file'
-    | 'print_page'
     // Your apps (server presets, later): a preset becomes one of the steps above, see presets.ts
     | 'preset';
 
@@ -103,7 +100,7 @@ export interface Condition {
 }
 
 export interface Step {
-    /** Stable id: list keys in the editor, the run log, a printed file's stored job */
+    /** Stable id: list keys in the editor, the run log */
     id: string;
     type: StepType;
     // --- Common choices
@@ -165,16 +162,6 @@ export interface Step {
     effect?: number;
     speed?: number;
     white?: number;
-    // --- Print
-    file?: string;
-    job?: string;
-    pages?: number;
-    gray?: boolean;
-    copies?: number;
-    items?: string[];
-    qr?: string;
-    date?: boolean;
-    printer?: string;
     // --- Your apps
     preset?: string;
     // --- "More options" on every step
@@ -185,7 +172,7 @@ export interface Step {
     onError?: OnError;
 }
 
-export type Category = 'phone' | 'media' | 'lights' | 'apps' | 'web' | 'show' | 'logic' | 'yourApps' | 'print';
+export type Category = 'phone' | 'media' | 'lights' | 'apps' | 'web' | 'show' | 'logic' | 'yourApps';
 
 export const CATEGORIES: { id: Category; label: string; icon: IconName }[] = [
     { id: 'phone', label: 'Phone', icon: 'phone' },
@@ -196,7 +183,6 @@ export const CATEGORIES: { id: Category; label: string; icon: IconName }[] = [
     { id: 'show', label: 'Show', icon: 'show' },
     { id: 'logic', label: 'Logic', icon: 'logic' },
     { id: 'yourApps', label: 'Your apps', icon: 'yourApps' },
-    { id: 'print', label: 'Print', icon: 'print' },
 ];
 
 /** What a step needs from Android, asked once in the editor (Allow) */
@@ -327,11 +313,6 @@ export const STEP_ENTRIES: StepEntry[] = [
     { key: 'set_var', type: 'set_var', cat: 'logic', label: 'Remember a value', icon: 'variable', words: 'variable counter' }, // prettier-ignore
     { key: 'chore_done', type: 'chore_done', cat: 'logic', label: 'Chore done', icon: 'choreDone' },
     { key: 'stop', type: 'stop', cat: 'logic', label: 'Stop here', icon: 'stop', words: 'end' },
-    // Print
-    { key: 'print_file', type: 'print_file', cat: 'print', label: 'Print a file', icon: 'pdf', words: 'pdf picture' },
-    { key: 'print_page', type: 'print_page', cat: 'print', label: 'Print a note', icon: 'page', words: 'text' },
-    { key: 'print_list', type: 'print_page', cat: 'print', label: 'Print a checklist', icon: 'checklist', preset: { mode: 'checklist' } }, // prettier-ignore
-    { key: 'print_qr', type: 'print_page', cat: 'print', label: 'Print a QR code', icon: 'qr', preset: { mode: 'qr' } },
 ];
 
 /** The fields a new step of a type starts with. */
@@ -411,10 +392,6 @@ export function stepDefaults(type: StepType): Partial<Step> {
             return { chore: '' };
         case 'stop':
             return {};
-        case 'print_file':
-            return { file: '', job: '', pages: 0, gray: true, copies: 1 };
-        case 'print_page':
-            return { mode: 'note', title: '', text: '', items: [], qr: '', date: true };
         case 'preset':
             return { preset: '' };
     }
@@ -447,8 +424,15 @@ export function cloneStep(s: Step, freshIds = false): Step {
     return c;
 }
 
+/** A step type this version doesn't have: printing (0.2.0 only), or one from a newer Beacon. The
+ * editor shows it as "This step isn't available anymore" with Remove; the engine skips it. */
+export const isGone = (s: Step) => !STEP_ENTRIES.some((e) => e.type === s.type) && s.type !== 'preset';
+export const GONE_TEXT = 'This step isn’t available anymore';
+const GONE_ENTRY: StepEntry = { key: 'gone', type: 'stop', cat: 'logic', label: 'Not available', icon: 'failed' };
+
 /** The entry a step came from (for its icon and label). */
 export function entryOf(s: Step): StepEntry {
+    if (isGone(s)) return GONE_ENTRY;
     const byPreset = STEP_ENTRIES.filter((e) => e.type === s.type);
     return (
         byPreset.find((e) => e.preset && Object.entries(e.preset).every(([k, v]) => s[k as keyof Step] === v)) ??
@@ -461,7 +445,6 @@ export function entryOf(s: Step): StepEntry {
 export function stepIcon(s: Step): IconName {
     if (s.type === 'flashlight' || s.type === 'shield' || s.type === 'lights' || s.type === 'media')
         return entryOf(s).icon;
-    if (s.type === 'print_page') return s.mode === 'qr' ? 'qr' : s.mode === 'checklist' ? 'checklist' : 'page';
     return entryOf(s).icon;
 }
 
@@ -591,6 +574,7 @@ export interface SentenceContext {
 
 /** The step as one sentence ("Turn on Do Not Disturb", "Lights: warm, 20 %", "Wait 5 seconds"). */
 export function stepSentence(s: Step, ctx: SentenceContext = {}): string {
+    if (isGone(s)) return GONE_TEXT;
     switch (s.type) {
         case 'dnd':
             return `${TOGGLE_VERB[s.mode ?? 'on']} Do Not Disturb`;
@@ -680,12 +664,6 @@ export function stepSentence(s: Step, ctx: SentenceContext = {}): string {
         }
         case 'stop':
             return 'Stop here';
-        case 'print_file':
-            return s.file ? `Print ${quote(s.file)}` : 'Print a file';
-        case 'print_page':
-            if (s.mode === 'qr') return s.qr ? `Print a QR code of ${quote(s.qr, 24)}` : 'Print a QR code';
-            if (s.mode === 'checklist') return `Print a checklist${s.title ? ` ${quote(s.title)}` : ''}`;
-            return `Print ${quote(s.title || s.text || 'a note')}`;
         case 'preset':
             return ctx.presetName?.(s.preset ?? '') ?? 'Run a preset';
     }
@@ -910,12 +888,6 @@ export function stepProblem(s: Step): string | null {
             return /^[a-z_][a-z0-9_]*$/i.test(s.name ?? '') ? null : 'Name it with letters, digits or _.';
         case 'chore_done':
             return s.chore ? null : 'Choose a chore.';
-        case 'print_file':
-            return s.job ? null : 'Choose a file.';
-        case 'print_page':
-            if (s.mode === 'qr') return s.qr?.trim() ? null : 'Type what the code holds.';
-            if (s.mode === 'checklist') return s.items?.some((i) => i.trim()) ? null : 'Add an item.';
-            return s.title?.trim() || s.text?.trim() ? null : 'Type a title or a text.';
         case 'pwa':
             return s.app ? null : 'Choose an app.';
         case 'preset':
@@ -966,6 +938,19 @@ export function allConditions(list: Step[]): Condition[] {
     return allSteps(list).flatMap((s) => [...(s.conds ?? []), ...(s.when ?? [])]);
 }
 
+/** A link to a device on the home network (Android 17 asks for local network access): 192.168.x.x,
+ * 10.x.x.x, 172.16–31.x.x, *.local… Template values ({…}) can't be known: not counted. */
+export function isLocalUrl(url: string): boolean {
+    const m = /^https?:\/\/(\[[^\]]+\]|[^/:?#]+)/i.exec(url.trim());
+    if (!m) return false;
+    const h = m[1]!.toLowerCase().replace(/^\[|\]$/g, '');
+    if (/\.(local|lan|home\.arpa)$/.test(h)) return true;
+    const p = h.split('.').map(Number);
+    if (p.length === 4 && p.every((n) => Number.isInteger(n) && n >= 0 && n <= 255))
+        return p[0] === 10 || (p[0] === 192 && p[1] === 168) || (p[0] === 172 && p[1]! >= 16 && p[1]! <= 31) || (p[0] === 169 && p[1] === 254); // prettier-ignore
+    return h.includes(':') && /^(fe80:|fd|fc)/.test(h);
+}
+
 /** What Android must allow for these steps to work. */
 export function stepNeeds(list: Step[]): Need[] {
     const needs = new Set<Need>();
@@ -977,7 +962,7 @@ export function stepNeeds(list: Step[]): Need[] {
             needs.add('bluetooth');
             needs.add('light');
         }
-        if (s.type === 'print_file' || s.type === 'print_page') needs.add('localNetwork');
+        if (s.type === 'http' && isLocalUrl(s.url ?? '')) needs.add('localNetwork');
         if (s.type === 'call' && s.direct) needs.add('callPhone');
         if (s.type === 'sms' && s.direct) needs.add('sendSms');
     }
@@ -996,7 +981,7 @@ export const NEED_TEXT: Record<Need, { label: string; hint: string; icon: IconNa
     location: { label: 'Location', hint: 'Android only shares the Wi-Fi name with it.', icon: 'location' },
     bluetooth: { label: 'Nearby devices', hint: 'To reach the light strip over Bluetooth.', icon: 'bluetooth' },
     light: { label: 'Your light strip', hint: 'Pick it once in Settings.', icon: 'lightbulb' },
-    localNetwork: { label: 'Local network', hint: 'To reach the printer.', icon: 'printer' },
+    localNetwork: { label: 'Devices on your network', hint: 'For web requests to devices at home.', icon: 'devices' },
     callPhone: { label: 'Phone calls', hint: 'To call without asking.', icon: 'call' },
     sendSms: { label: 'Text messages', hint: 'To send without asking.', icon: 'sms' },
 };
