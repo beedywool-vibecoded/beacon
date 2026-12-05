@@ -55,11 +55,14 @@ class Palette(
 
         /** Google Sans Flex where the phone has it (Pixels), else Google Sans, else the system's. */
         fun font(weight: Int = 400): Typeface {
+            // Android 8 has no weight API: bold from 600, else regular
+            fun weighted(t: Typeface) = if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(t, weight, false)
+            else Typeface.create(t, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
             for (f in listOf("google-sans-flex", "google-sans", "google-sans-text")) {
                 val t = Typeface.create(f, Typeface.NORMAL)
-                if (t != Typeface.DEFAULT) return Typeface.create(t, weight, false)
+                if (t != Typeface.DEFAULT) return weighted(t)
             }
-            return Typeface.create(Typeface.SANS_SERIF, weight, false)
+            return weighted(Typeface.SANS_SERIF)
         }
 
         /** The Material Symbols subset (tools/native-icons.sh): ligature names draw their glyph. */
