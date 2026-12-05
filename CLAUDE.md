@@ -16,24 +16,30 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 
 ## Layout
 
-| Path                                                  | What                                                                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `web/src/app.ts`, `main.ts`, `icons.ts`, `styles.css` | Name, mark, sections, theme; the kit's install (`pwa: false`, no sign-in, `updates` from GitHub releases) |
-| `web/src/views/`                                      | Tags (home), Tag (one tag), Write, Automations, Settings (the kit's `SettingsPage`, no-auth form)         |
-| `web/src/components/`                                 | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                     |
-| `web/src/lib/records.ts`, `actions.ts`                | What can be written and what automations do: the shapes shared with the native side (a contract)          |
-| `web/src/lib/nfc.ts`                                  | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                         |
-| `web/src/lib/nfcFake.ts`                              | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                |
-| `web/src/lib/store.ts`, `library.ts`, `backup.ts`     | Data in Capacitor Preferences; the backup file (Settings → General → Backup)                              |
-| `web/capacitor.config.ts`                             | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                             |
-| `android/app/src/main/java/casa/mignon/beacon/`       | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store` |
-| `…/beacon/nfc/`                                       | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread     |
-| `…/beacon/automation/`                                | `Automations` (parses what the web side stored), `ActionRunner` (runs actions), `Shield` (the contract)   |
-| `android/app/src/test/`                               | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                  |
-| `android/app/build.gradle`                            | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink   |
-| `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge |
-| `.github/workflows/release.yml`                       | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                          |
-| `docs/shield-intent.md`                               | The broadcast, extras and signature permission Shield must implement                                      |
+| Path                                                  | What                                                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `web/src/app.ts`, `main.ts`, `icons.ts`, `styles.css` | Name, mark, sections, theme; the kit's install (`pwa: false`, no sign-in, `updates` from GitHub releases)                                              |
+| `web/src/views/`                                      | Tags (home), Tag (one tag), Write, Automations, Chores, Settings (the kit's `SettingsPage`, no-auth form)                                              |
+| `web/src/components/steps/`                           | The automation editor: step rows (sentences), step dialogs, "Add a step" picker, conditions, turns                                                     |
+| `web/src/lib/steps.ts`, `gallery.ts`, `chores.ts`     | Step types, sentences and fields (a contract with `Steps.kt`); ready-made automations; chore schedules                                                 |
+| `web/src/lib/presets.ts`, `pwas.ts`                   | Extension points ("Your apps" presets, Lights scenes); the owner's web apps for "Open one of my apps"                                                  |
+| `web/src/components/`                                 | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                                                                  |
+| `web/src/lib/records.ts`, `actions.ts`                | What can be written and what automations do: the shapes shared with the native side (a contract)                                                       |
+| `web/src/lib/nfc.ts`                                  | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                                                                      |
+| `web/src/lib/nfcFake.ts`                              | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                                                             |
+| `web/src/lib/store.ts`, `library.ts`, `backup.ts`     | Data in Capacitor Preferences; the backup file (Settings → General → Backup)                                                                           |
+| `web/capacitor.config.ts`                             | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                                                                          |
+| `android/app/src/main/java/casa/mignon/beacon/`       | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store`                                              |
+| `…/beacon/nfc/`                                       | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread                                                  |
+| `…/beacon/automation/`                                | `Steps`/`Engine`/`Conditions`/`Template` (pure, JVM tests), `Runner` (threads, long waits, run log), `AndroidEffects` (each step on Android), `Shield` |
+| `…/beacon/chores/`, `lights/`, `print/`, `ui/`        | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; HBPL driver + jobs; native popups, notifications, palette, icons                 |
+| `android/app/src/test/`                               | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                                                               |
+| `android/app/build.gradle`                            | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink                                                |
+| `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge                                              |
+| `tools/screenshots-automations.mjs`                   | The 0.2 pages and dialogs (automations, editor, picker, chores, settings) and `spacing.json` (measured)                                                |
+| `tools/native-icons.sh`                               | The Material Symbols font and `res/raw/icon_names.txt` for native popups and notification icons                                                        |
+| `.github/workflows/release.yml`                       | A `v*` tag: checks, JVM tests, signed release APK attached to the GitHub release                                                                       |
+| `docs/shield-intent.md`                               | The broadcast, extras and signature permission Shield must implement                                                                                   |
 
 ## How the pieces talk
 
@@ -45,14 +51,21 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   with the tag read back. A wrong tag (`uid`/`notUid`) or a tag pulled away early keeps the wait
   going and sends a `scanNote` event (the dialog's line). A write to a password-protected tag rejects
   with `auth`; the dialog asks for the password and the op is sent again with it.
-- **Data**: Capacitor Preferences = SharedPreferences `CapacitorStorage`, keys as given:
-  `beacon.tags`, `beacon.automations` (written by the web side; `beacon.automations` read by
-  `AutomationActivity`), `beacon.scans` (written by `AutomationActivity`, merged into the library).
-  Field names in `actions.ts`/`records.ts` are a contract with `Automations.kt`/`Records.kt`.
+- **Data**: Capacitor Preferences = SharedPreferences `CapacitorStorage`, keys as given, **one writer
+  per key**. The web side writes `beacon.tags`, `beacon.automations`, `beacon.chores`, `beacon.light`,
+  `beacon.printer` and the theme; the native side writes `beacon.scans` (merged into the library),
+  `beacon.runs` (the last 50 runs), `beacon.vars` (remembered values), `beacon.turns` and
+  `beacon.choreDone` (the web side asks native to append: `choreDone`; it only ever removes runs and
+  values, on Clear and Forget all). Suspended runs live in a
+  native-only file, `beacon.native`. Field names in `actions.ts`/`steps.ts`/`records.ts` are a
+  contract with `Steps.kt`/`Records.kt`.
+- **Chores**: a chore tag carries `casa.mignon.beacon:c` with `<id>.<key>`; a tap marks it done (a
+  toast, no UI). When due, an ongoing notification (no Done button: the tag is the proof) stays until
+  the tag is tapped; dismissing it posts it again.
 - **Automations**: the tag carries one external record `casa.mignon.beacon:a` with `<id>.<key>` (the
   key: 12 random bytes, so an app forging an NFC intent can't trigger it). Android's
   `NDEF_DISCOVERED` filter on `vnd.android.nfc://ext/casa.mignon.beacon:a` starts `AutomationActivity`
-  (transparent, own task, no recents), which runs the actions and finishes. Actions stay in the app:
+  (transparent, own task, no recents), which runs the steps natively (no WebView) and finishes. Actions stay in the app:
   editing them needs no new write.
 - **Android limits** (said in the UI, one line): Wi-Fi and Bluetooth can't be switched by apps (the
   Wi-Fi panel / Bluetooth settings open instead); Do Not Disturb and silent mode need notification
@@ -67,11 +80,20 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 
 ## Battery and size rules (Beacon and Shield)
 
-- **No background work at all**: no services (foreground or background), no wakelocks, no alarms, no
-  polling, no WorkManager or JobScheduler jobs, no boot receivers.
-- **Automations run only from the NFC intent filter**: `AutomationActivity` is transparent, never starts
-  the WebView, does its work and calls `finish()` (a flashlight toggle waits at most 300 ms for the
-  torch state). Nothing keeps running after it.
+- **No standing background work**: no services (foreground or background), no wakelocks, no polling,
+  no WorkManager or JobScheduler jobs. The only exceptions, each the smallest possible:
+    - **Chores: exactly one alarm**, inexact (`setWindow`, 10 min window), for the next due chore;
+      `Chores.sync` re-arms it after every change and cancels it when there are no chores.
+    - **A boot receiver only while chores exist**: `BootReceiver` is disabled in the manifest and
+      enabled/disabled by `Chores.sync` (PackageManager); it re-arms the alarm after a reboot, a clock or
+      time zone change, or an update.
+    - **Long waits: one alarm per waiting run** (exact if allowed, else `setAndAllowWhileIdle`); waits up
+      to 30 s stay in the run's thread. `ResumeReceiver` continues the run (`goAsync`) and is done.
+    - **Bluetooth only during a Lights step** (connect, write, disconnect, close; a read-only scan only
+      while Settings' "Find the strip" is open). Never a kept connection.
+- **Automations run from the NFC intent filter** (or a notification button / confirm popup):
+  `AutomationActivity` is transparent and untouchable, never starts the WebView, starts the run on a
+  thread and calls `finish()` when it is over. Nothing keeps running after it.
 - **NFC reader mode only while a scan waits and the UI is in front**: on in `scan`, off on the answer,
   `cancel` or `handleOnPause` (back on resume only if the scan still waits). No foreground dispatch
   otherwise.
@@ -104,14 +126,21 @@ cd web && npm install && npm run build && npm test             # vue-tsc + vite,
 cd web && npm run dev                                          # the UI in a browser, fake NFC (auto tap after 1.5 s)
 cd web && npx cap sync android                                 # copy web/dist and the plugins into android/
 cd android && ./gradlew --no-daemon testDebugUnitTest          # JVM tests (NDEF, records, NTAG, automations)
-cd android && ./gradlew --no-daemon assembleDebug assembleRelease
+cd android && ./gradlew --no-daemon assembleDebug assembleRelease  # debug = casa.mignon.beacon.debug, installs next to the release
 node tools/build-app-icons.mjs                                 # favicon + adaptive icon from the glyph
 PW_MODULES=<node_modules with playwright-core> node tools/screenshots.mjs http://localhost:4173 screenshots/<version>/<feature>
+PW_MODULES=… node tools/screenshots-automations.mjs http://localhost:4173 screenshots/<version>/web  # + spacing.json
 ```
 
 Gradle: JDK 21 (`gradle/gradle-daemon-jvm.properties`; AGP doesn't run on JDK 27), `-Xmx2g`, Kotlin
 in process, `--no-daemon`. The SDK path is in `android/local.properties` (not committed). The emulator
 needs more than 4.5 GB and has no NFC: test NFC on a real phone.
+
+Debug builds (`applicationIdSuffix ".debug"`, `src/debug/AndroidManifest.xml` drops Shield's
+signature permission) install next to the owner's release app and accept `TEST_PAYLOAD` / `TEST_CHORE`
+extras (README). Uninstall the debug app when done: its NDEF filter competes with the release app's.
+Printing while developing: never to the real printer; listen on the phone (`toybox nc -l -p 9101`),
+send the step there, pull the bytes and check them with `hbpldecode`.
 
 ## Lists
 
