@@ -3,7 +3,22 @@
 // answers there). The screenshot script drives it through `window.beaconFake`: which tag is held,
 // whether it touches by itself, and a failure to show.
 import { WebPlugin } from '@capacitor/core';
-import type { BeaconNfcPlugin, InstalledApp, NfcState, Permissions, ScanOp, TagInfo } from './nfc';
+import { Preferences } from '@capacitor/preferences';
+import type {
+    BeaconNfcPlugin,
+    BleDevice,
+    EncodedFile,
+    InstalledApp,
+    NfcState,
+    PermissionName,
+    Permissions,
+    RunEntry,
+    ScanOp,
+    ShortcutApp,
+    TagInfo,
+} from './nfc';
+import type { Automation } from './actions';
+import { allSteps } from './steps';
 import type { DecodedRecord, RecordSpec } from './records';
 
 interface FakeControl {
@@ -74,7 +89,17 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
             tag: sampleTag(),
             auto: 1500,
             fail: null,
-            permissions: { dnd: false },
+            permissions: {
+                dnd: false,
+                writeSettings: false,
+                notifications: true,
+                location: false,
+                bluetooth: false,
+                localNetwork: false,
+                callPhone: false,
+                sendSms: false,
+                exactAlarm: false,
+            },
             tap,
         };
         this.ctl.tap = tap;
@@ -154,8 +179,62 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
     async requestDnd() {
         this.ctl.permissions.dnd = true;
     }
-    async run(o: { actions: { type: string }[] }) {
-        return { done: o.actions.map((a) => a.type) };
+    async request(o: { name: PermissionName }) {
+        this.ctl.permissions[o.name] = true;
+        return { ...this.ctl.permissions };
+    }
+    /** Pretends to run: every step ok (a lights step fails without a strip), logged like the native side */
+    async run(o: { automation: Automation; turn?: number }): Promise<{ run: RunEntry }> {
+        const { value: light } = await Preferences.get({ key: 'beacon.light' });
+        const steps = allSteps(o.automation.turns[o.turn ?? 0] ?? []).map((s) => ({
+            id: s.id,
+            type: s.type,
+            result: s.type === 'lights' && !light ? ('failed' as const) : ('ok' as const),
+            ...(s.type === 'lights' && !light ? { note: 'No light strip picked.' } : {}),
+        }));
+        const run: RunEntry = {
+            at: Date.now(),
+            id: o.automation.id,
+            name: o.automation.name,
+            source: 'try',
+            turn: (o.turn ?? 0) + 1,
+            ok: steps.every((s) => s.result !== 'failed'),
+            steps,
+        };
+        const { value } = await Preferences.get({ key: 'beacon.runs' });
+        const runs = [run, ...((value ? JSON.parse(value) : []) as RunEntry[])].slice(0, 50);
+        await Preferences.set({ key: 'beacon.runs', value: JSON.stringify(runs) });
+        return { run };
+    }
+    async lightsScan(): Promise<{ devices: BleDevice[] }> {
+        await new Promise((r) => setTimeout(r, 1200));
+        return {
+            devices: [
+                { address: 'BE:58:30:00:CC:E4', name: 'ELK-BLEDOM', rssi: -58 },
+                { address: 'D0:39:72:11:2A:9F', name: 'ELK-BLEDOM02', rssi: -81 },
+            ],
+        };
+    }
+    async syncChores() {}
+    async choreDone(o: { id: string }) {
+        const { value } = await Preferences.get({ key: 'beacon.choreDone' });
+        const done = (value ? JSON.parse(value) : {}) as Record<string, number[]>;
+        done[o.id] = [...(done[o.id] ?? []), Date.now()].slice(-30);
+        await Preferences.set({ key: 'beacon.choreDone', value: JSON.stringify(done) });
+    }
+    async shortcutApps(): Promise<{ apps: ShortcutApp[] }> {
+        return { apps: [{ component: 'com.google.android.apps.maps/.Shortcut', label: 'Maps' }] };
+    }
+    async makeShortcut() {
+        return { shortcut: 'intent:#Intent;component=com.google.android.apps.maps/.Nav;end', label: 'Directions home' };
+    }
+    async encodeFile(): Promise<EncodedFile | null> {
+        await new Promise((r) => setTimeout(r, 800));
+        return { job: 'fakejob01', file: 'Shopping list.pdf', pages: 2 };
+    }
+    async dropJob() {}
+    async pendingPath() {
+        return { path: null };
     }
     async saveFile(o: { name: string; text: string }) {
         const a = document.createElement('a');

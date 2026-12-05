@@ -1,18 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-    ACTION_KINDS,
-    actionProblem,
-    actionSummary,
-    automationProblem,
-    emptyAction,
-    needsDndAccess,
-    newAutomation,
-} from './actions.ts';
-
-test('every action kind has a starting value and a summary', () => {
-    for (const k of ACTION_KINDS) assert.ok(actionSummary(emptyAction(k.type)).length > 0, k.type);
-});
+import { automationNeeds, automationProblem, migrateAutomation, newAutomation, stepFromAction } from './actions.ts';
+import { newStep } from './steps.ts';
+import { TEMPLATES, fromTemplate } from './gallery.ts';
 
 test('new automations get a fresh id and a 12-byte secret', () => {
     const a = newAutomation();
@@ -20,27 +10,54 @@ test('new automations get a fresh id and a 12-byte secret', () => {
     assert.match(a.id, /^[0-9a-f]{12}$/);
     assert.match(a.key, /^[0-9a-f]{24}$/);
     assert.notEqual(a.id, b.id);
+    assert.deepEqual(a.turns, [[]]);
 });
 
-test('an automation needs a name and valid actions', () => {
+test('an automation needs a name and valid steps; every turn needs one', () => {
     const a = newAutomation();
     assert.equal(automationProblem(a), 'Give it a name.');
     a.name = 'Bedtime';
-    assert.equal(automationProblem(a), 'Add an action.');
-    a.actions.push({ type: 'open_url', url: 'nope' });
+    assert.equal(automationProblem(a), 'Add a step.');
+    a.turns[0]!.push({ ...newStep('open_url'), url: 'nope' });
     assert.ok(automationProblem(a));
-    a.actions[0] = { type: 'flashlight', mode: 'off' };
+    a.turns[0]![0] = { ...newStep('flashlight'), mode: 'off' };
     assert.equal(automationProblem(a), null);
+    a.turns.push([]);
+    assert.equal(automationProblem(a), 'Every tap needs a step.');
 });
 
-test('links and intents need a scheme', () => {
-    assert.equal(actionProblem({ type: 'intent', uri: 'spotify:playlist:1', package: '' }), null);
-    assert.ok(actionProblem({ type: 'intent', uri: 'playlist', package: '' }));
+test('0.1 automations become steps', () => {
+    const m = migrateAutomation({
+        id: 'x',
+        key: 'k',
+        name: 'Old',
+        actions: [
+            { type: 'flashlight', mode: 'on' },
+            { type: 'intent', uri: 'spotify:x', package: 'com.spotify.music' },
+            { type: 'bluetooth' },
+            { type: 'nope' },
+        ],
+    })!;
+    assert.equal(m.v, 2);
+    assert.deepEqual(
+        m.turns[0]!.map((s) => s.type),
+        ['flashlight', 'open_url', 'panel']
+    );
+    assert.equal(m.turns[0]![1]!.package, 'com.spotify.music');
+    assert.equal(m.turns[0]![2]!.panel, 'bluetooth');
+    assert.equal(migrateAutomation({ name: 'no id' }), null);
+    assert.equal(stepFromAction({ type: 'shield', mode: 'off' })!.mode, 'off');
 });
 
-test('Do Not Disturb access is asked only when needed', () => {
-    const a = { ...newAutomation(), name: 'x', actions: [{ type: 'flashlight' as const, mode: 'on' as const }] };
-    assert.equal(needsDndAccess(a), false);
-    a.actions.push({ type: 'ringer', mode: 'silent' } as never);
-    assert.equal(needsDndAccess(a), true);
+test('needs are gathered across turns, nested steps and conditions', () => {
+    const a = newAutomation();
+    const iff = { ...newStep('if'), conds: [{ type: 'wifi' as const, ssid: 'Home' }], then: [newStep('notify')] };
+    a.turns = [[iff], [{ ...newStep('lights'), mode: 'off' }]];
+    const n = automationNeeds(a);
+    for (const x of ['location', 'notifications', 'bluetooth', 'light']) assert.ok(n.includes(x as never), x);
+});
+
+test('every template is a valid automation', () => {
+    for (const t of TEMPLATES) assert.equal(automationProblem(fromTemplate(t)), null, t.id);
+    assert.equal(fromTemplate(null).name, '');
 });

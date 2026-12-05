@@ -7,6 +7,7 @@ import { router } from './router';
 import { APP, MARK, REPO, THEME } from './app';
 import { ICONS } from './icons';
 import { BeaconNfc } from './lib/nfc';
+import { syncTheme } from './lib/themeSync';
 
 // The kit's install. Beacon is a Capacitor app on the phone: no service worker or install prompt
 // (`pwa: false`, no App card), no sign-in, and its updates are the GitHub releases' APK, checked from
@@ -32,3 +33,14 @@ createApp(App)
         }),
     })
     .mount('#app');
+
+syncTheme();
+
+// A notification opened Beacon at a page (a chore due → Chores): once loaded, or while open
+const openAt = (path: unknown) => {
+    if (typeof path === 'string' && path.startsWith('/')) void router.push(path);
+};
+void BeaconNfc.pendingPath()
+    .then((r) => openAt(r.path))
+    .catch(() => {});
+window.addEventListener('beacon:open', (e) => openAt((e as unknown as { path?: string }).path));

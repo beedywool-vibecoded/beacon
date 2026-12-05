@@ -22,6 +22,12 @@ export const router = createRouter({
             meta: { title: 'Automations' },
         },
         {
+            path: '/chores',
+            name: 'chores',
+            component: () => import('./views/ChoresView.vue'),
+            meta: { title: 'Chores' },
+        },
+        {
             path: '/settings/:tab?',
             name: 'settings',
             component: () => import('./views/SettingsView.vue'),

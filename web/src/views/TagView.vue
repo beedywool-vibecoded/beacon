@@ -46,6 +46,10 @@ const records = computed(() =>
             const a = store.automations.find((x) => x.id === r.fields.id);
             d.value = a ? a.name : 'From another phone';
         }
+        if (r.kind === 'chore') {
+            const c = store.chores.find((x) => x.id === r.fields.id);
+            d.value = c ? c.name : 'From another phone';
+        }
         return d;
     })
 );

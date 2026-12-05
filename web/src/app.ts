@@ -18,12 +18,13 @@ export const REPO = 'beedywool-vibecoded/beacon';
 /** The mark: the cookie with this filled glyph (the same glyph as the app icon) */
 export const MARK: KitMark = { glyph: 'contactless' };
 
-/** Four sections: they all fit the phone's bottom bar, no hub. */
+/** Five sections: the four used most in the phone's bottom bar, Settings in the hub (the rail shows all). */
 export const NAV: NavItem[] = [
     { to: '/', label: 'Tags', icon: 'nfc', also: ['/tag'] },
     { to: '/write', label: 'Write', icon: 'write' },
     { to: '/automations', label: 'Automations', short: 'Actions', icon: 'bolt' },
-    { to: '/settings', label: 'Settings', icon: 'settings' },
+    { to: '/chores', label: 'Chores', icon: 'chores' },
+    { to: '/settings', label: 'Settings', icon: 'settings', mobile: false },
 ];
 
 /** No notifications, nothing to tell the Launcher: the kit's defaults, under Beacon's own keys */

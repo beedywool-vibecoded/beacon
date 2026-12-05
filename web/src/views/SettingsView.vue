@@ -1,25 +1,55 @@
 <script setup lang="ts">
 // Settings: the kit's page without sign-in (General only: Appearance, then Beacon's cards, About with
-// the GitHub releases check). Beacon's cards: Phone access (NFC, Do Not Disturb) and Backup (export
-// and import everything Beacon keeps, as one file).
-import { onMounted, ref } from 'vue';
+// the GitHub releases check). Beacon's cards: Phone access (NFC and what Android allows steps),
+// Light strip, Printer, Remembered values, and Backup (everything Beacon keeps, as one file).
+import { computed, onMounted, ref } from 'vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import SettingsPage from '@beedywool/kit/components/SettingsPage.vue';
 import { toast } from '@beedywool/kit/lib/ui';
 import { confirmAction } from '@beedywool/kit/lib/confirm';
-import { BeaconNfc } from '@/lib/nfc';
+import { BeaconNfc, type PermissionName, type Permissions } from '@/lib/nfc';
+import LightCard from '@/components/LightCard.vue';
+import PrinterCard from '@/components/PrinterCard.vue';
+import { NEED_TEXT } from '@/lib/steps';
 import { nfc, readNfcState } from '@/lib/nfcState';
 import { backupName, makeBackup, parseBackup } from '@/lib/backup';
-import { restoreBackup, store } from '@/lib/store';
+import { clearVars, restoreBackup, store } from '@/lib/store';
 
-const dnd = ref<boolean | null>(null);
+const perms = ref<Permissions | null>(null);
 async function readAccess() {
     void readNfcState();
     try {
-        dnd.value = (await BeaconNfc.permissions()).dnd;
+        perms.value = await BeaconNfc.permissions();
     } catch {
-        dnd.value = null;
+        perms.value = null;
     }
+}
+// Every right a step may need, with what it is for; exact alarms make long waits and chores on time
+const ACCESS: { name: PermissionName; label: string; hint: string; icon: string }[] = [
+    ...(
+        [
+            'dnd',
+            'notifications',
+            'writeSettings',
+            'bluetooth',
+            'location',
+            'localNetwork',
+            'callPhone',
+            'sendSms',
+        ] as const
+    ).map((n) => ({ name: n, ...NEED_TEXT[n] })),
+    { name: 'exactAlarm', label: 'Alarms on time', hint: 'Long waits and chores to the minute.', icon: 'alarm' },
+];
+async function allow(n: PermissionName) {
+    try {
+        perms.value = await BeaconNfc.request({ name: n });
+    } catch {
+        void readAccess();
+    }
+}
+const vars = computed(() => Object.entries(store.vars));
+async function forgetVars() {
+    if (await confirmAction('Forget every value?', 'Counters start again from nothing.', 'Forget')) await clearVars();
 }
 onMounted(() => {
     void readAccess();
@@ -30,7 +60,7 @@ const busy = ref(false);
 async function exportBackup() {
     busy.value = true;
     try {
-        const text = JSON.stringify(makeBackup(store.tags, store.automations), null, 2);
+        const text = JSON.stringify(makeBackup(store.tags, store.automations, store.chores), null, 2);
         const { saved } = await BeaconNfc.saveFile({ name: backupName(), text });
         if (saved) toast('Backup saved.');
     } catch {
@@ -48,7 +78,7 @@ async function importBackup() {
         const backup = parseBackup(text);
         const ok = await confirmAction(
             'Replace everything?',
-            `Your tags and automations are replaced by the backup's ${backup.tags.length} tags and ${backup.automations.length} automations.`,
+            `Everything is replaced by the backup's ${backup.tags.length} tags, ${backup.automations.length} automations and ${backup.chores.length} chores.`,
             'Replace'
         );
         if (!ok) return;
@@ -87,26 +117,41 @@ async function importBackup() {
                         {{ nfc.enabled ? 'Settings' : 'Turn on' }}
                     </button>
                 </div>
-                <div class="setting">
-                    <Icon name="dnd" :size="20" class="muted" />
+                <div v-for="x in ACCESS" :key="x.name" class="setting">
+                    <Icon :name="x.icon as 'dnd'" :size="20" class="muted" />
                     <div class="grow">
-                        <div>Do Not Disturb</div>
-                        <div class="muted small">
-                            {{
-                                dnd
-                                    ? 'Allowed: automations can change it.'
-                                    : 'Needed for Do Not Disturb and silent mode.'
-                            }}
-                        </div>
+                        <div>{{ x.label }}</div>
+                        <div class="muted small">{{ perms?.[x.name] ? 'Allowed.' : x.hint }}</div>
                     </div>
                     <button
-                        v-if="dnd === false"
+                        v-if="perms && !perms[x.name]"
                         type="button"
-                        class="btn btn-filled st"
-                        @click="BeaconNfc.requestDnd()"
+                        class="btn btn-tonal st"
+                        @click="allow(x.name)"
                     >
                         Allow
                     </button>
+                </div>
+            </section>
+            <LightCard />
+            <PrinterCard />
+            <section class="card">
+                <div class="card-head">
+                    <Icon name="variable" />
+                    <h2>Remembered values</h2>
+                </div>
+                <div v-if="!vars.length" class="setting">
+                    <div class="grow muted small">The step Remember a value keeps them here.</div>
+                </div>
+                <div v-for="[k, v] in vars" :key="k" class="setting">
+                    <div class="grow">
+                        <div>{{ k }}</div>
+                        <div class="muted small ellipsis">{{ v }}</div>
+                    </div>
+                </div>
+                <div v-if="vars.length" class="setting">
+                    <div class="grow" />
+                    <button type="button" class="btn btn-text st" @click="forgetVars">Forget all</button>
                 </div>
             </section>
             <section class="card">
@@ -116,7 +161,7 @@ async function importBackup() {
                 </div>
                 <div class="setting">
                     <div class="grow">
-                        <div>Tags and automations</div>
+                        <div>Tags, automations and chores</div>
                         <div class="muted small">One file, to keep or move to another phone.</div>
                     </div>
                     <div class="acts">

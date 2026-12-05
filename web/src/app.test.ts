@@ -13,8 +13,9 @@ test('the page title and the Capacitor config carry the name', () => {
     assert.match(cap, /appId: 'casa\.mignon\.beacon'/);
 });
 
-test('every section fits the bottom bar: no hub', () => {
-    assert.ok(NAV.length <= 4);
+test('four sections in the bottom bar, the rest in the hub', () => {
+    assert.equal(NAV.filter((n) => n.mobile !== false).length, 4);
+    assert.ok(NAV.some((n) => n.to === '/chores'));
 });
 
 test('no service worker in the Capacitor app', () => {

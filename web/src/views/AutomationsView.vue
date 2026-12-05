@@ -1,44 +1,44 @@
 <script setup lang="ts">
 // Automations: a tag that does things when it touches the phone, even with Beacon closed. Each one
-// is written on a tag once ("Write to a tag"); changing its actions later needs no new write (the
-// tag only carries its id and secret, the actions stay here).
-import { computed, onMounted, ref } from 'vue';
+// is written on a tag once ("Write to a tag"); changing its steps later needs no new write (the tag
+// only carries its id and secret, the steps stay here). New ones start from the gallery.
+import { computed, onMounted } from 'vue';
+import { ref } from 'vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import AppMark from '@beedywool/kit/components/AppMark.vue';
 import M3Menu from '@beedywool/kit/components/M3Menu.vue';
-import Collapse from '@beedywool/kit/components/Collapse.vue';
 import { toast } from '@beedywool/kit/lib/ui';
 import { confirmDelete } from '@beedywool/kit/lib/confirm';
-import AutomationDialog from '@/components/AutomationDialog.vue';
+import AutomationEditor from '@/components/AutomationEditor.vue';
+import GalleryDialog from '@/components/GalleryDialog.vue';
+import RunLogDialog from '@/components/RunLogDialog.vue';
 import NfcNotice from '@/components/NfcNotice.vue';
-import { actionSummary, needsDndAccess, newAutomation, type Automation } from '@/lib/actions';
+import { automationIcon, newAutomation, type Automation } from '@/lib/actions';
+import { fromTemplate, type Template } from '@/lib/gallery';
+import { allSteps } from '@/lib/steps';
+import { sentence } from '@/lib/sentence';
+import { ago } from '@/lib/library';
 import { BeaconNfc } from '@/lib/nfc';
 import { holdTag } from '@/lib/scan';
-import { findTag, putAutomation, putTag, reads, removeAutomation, store } from '@/lib/store';
+import { findTag, putAutomation, putTag, reads, refreshNative, removeAutomation, store } from '@/lib/store';
 import { readNfcState } from '@/lib/nfcState';
 
 const editing = ref(false);
+const gallery = ref(false);
 const current = ref<Automation>(newAutomation());
 const isNew = ref(true);
 const busy = ref(false);
-const dnd = ref(true);
+const log = ref(false);
+const logFor = ref<string | undefined>();
 
-async function readPermissions() {
-    try {
-        dnd.value = (await BeaconNfc.permissions()).dnd;
-    } catch {
-        dnd.value = true;
-    }
-}
-onMounted(() => {
-    void readNfcState();
-    void readPermissions();
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && readPermissions());
-});
-const askDnd = computed(() => !dnd.value && store.automations.some(needsDndAccess));
+onMounted(() => void readNfcState());
 
 function create() {
-    current.value = newAutomation();
+    gallery.value = true;
+}
+function fromGallery(t: Template | null) {
+    gallery.value = false;
+    current.value = fromTemplate(t);
     isNew.value = true;
     editing.value = true;
 }
@@ -89,16 +89,28 @@ async function writeTag(a: Automation) {
 
 async function tryIt(a: Automation) {
     try {
-        await BeaconNfc.run({ actions: a.actions });
+        const { run } = await BeaconNfc.run({ automation: JSON.parse(JSON.stringify(a)) as Automation });
+        await refreshNative();
+        const failed = run.steps.filter((s) => s.result === 'failed').length;
+        toast(failed ? `${failed} step${failed > 1 ? 's' : ''} failed.` : 'Done.', failed > 0, {
+            label: 'Details',
+            run: () => openLog(a.id),
+        });
     } catch (e) {
         toast(e instanceof Error ? e.message : 'It did not run.', true);
     }
+}
+
+function openLog(id?: string) {
+    logFor.value = id;
+    log.value = true;
 }
 
 async function remove(a: Automation) {
     const tags = store.tags.filter((t) => t.automation === a.id).length;
     const text = tags ? 'Tags written with it will do nothing.' : "This can't be undone.";
     if (!(await confirmDelete(a.name, text))) return;
+    for (const s of allSteps(a.turns.flat())) if (s.job) void BeaconNfc.dropJob({ job: s.job });
     await removeAutomation(a.id);
     toast('Deleted.');
 }
@@ -106,9 +118,23 @@ async function remove(a: Automation) {
 const menu = (a: Automation) => [
     { label: 'Edit', icon: 'edit' as const, run: () => edit(a) },
     { label: 'Try it now', icon: 'play' as const, run: () => void tryIt(a) },
+    { label: 'Runs', icon: 'runLog' as const, run: () => openLog(a.id) },
     { label: 'Delete', icon: 'remove' as const, danger: true, run: () => void remove(a) },
 ];
 const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.id).length;
+const lastRun = (a: Automation) => store.runs.find((r) => r.id === a.id);
+const summary = (a: Automation) => {
+    const first = a.turns[0] ?? [];
+    const text = first.map(sentence).join(' · ');
+    return a.turns.length > 1 ? `Takes turns · ${text}` : text;
+};
+const line = (a: Automation) => {
+    const n = tagCount(a);
+    const tags = n ? (n === 1 ? 'On 1 tag' : `On ${n} tags`) : 'Not on a tag yet';
+    const r = lastRun(a);
+    return r ? `${tags} · ran ${ago(r.at).toLowerCase()}` : tags;
+};
+const anyRuns = computed(() => store.runs.length > 0);
 </script>
 
 <template>
@@ -116,6 +142,16 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
         <div class="page-title">
             <h1>Automations</h1>
             <div v-if="store.automations.length" class="acts">
+                <button
+                    v-if="anyRuns"
+                    v-tip="'Runs'"
+                    type="button"
+                    class="icon-btn st"
+                    aria-label="Runs"
+                    @click="openLog()"
+                >
+                    <Icon name="runLog" />
+                </button>
                 <button type="button" class="btn btn-filled st" @click="create">
                     <Icon name="plus" :size="18" /> New
                 </button>
@@ -124,21 +160,12 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
 
         <NfcNotice />
 
-        <Collapse>
-            <section v-if="askDnd" class="card notice">
-                <Icon name="dnd" />
-                <div class="grow">
-                    <div>Do Not Disturb needs access.</div>
-                    <div class="small">Without it, Do Not Disturb and silent mode can't change.</div>
-                </div>
-                <button type="button" class="btn btn-filled st" @click="BeaconNfc.requestDnd()">Allow</button>
-            </section>
-        </Collapse>
-
         <section v-if="!store.automations.length" class="card empty">
             <AppMark :size="72" />
             <h2>No automations yet</h2>
-            <p class="muted">A tag can turn on the flashlight, open an app and more, even with Beacon closed.</p>
+            <p class="muted">
+                A tag can dim the lights, silence the phone, print a list and more, even with Beacon closed.
+            </p>
             <button type="button" class="btn btn-filled btn-lg st" @click="create">
                 <Icon name="plus" :size="18" /> New automation
             </button>
@@ -147,22 +174,14 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
         <TransitionGroup v-else tag="div" name="list" class="card-grid list-wrap">
             <section v-for="a in store.automations" :key="a.id" class="card auto rise-in">
                 <div class="card-head">
-                    <Icon name="bolt" />
+                    <Icon :name="automationIcon(a)" />
                     <h2 class="ellipsis">{{ a.name }}</h2>
                     <M3Menu :items="menu(a)" :label="`${a.name} actions`" />
                 </div>
                 <div class="body">
-                    <p class="muted ellipsis sum">{{ a.actions.map(actionSummary).join(' · ') }}</p>
+                    <p class="muted ellipsis sum">{{ summary(a) }}</p>
                     <div class="foot">
-                        <span class="muted small grow">
-                            {{
-                                tagCount(a)
-                                    ? tagCount(a) === 1
-                                        ? 'On 1 tag'
-                                        : `On ${tagCount(a)} tags`
-                                    : 'Not on a tag yet'
-                            }}
-                        </span>
+                        <span class="muted small grow ellipsis">{{ line(a) }}</span>
                         <button type="button" class="btn btn-tonal st" :disabled="busy" @click="writeTag(a)">
                             <Icon name="contactless" :size="18" /> Write to a tag
                         </button>
@@ -171,19 +190,13 @@ const tagCount = (a: Automation) => store.tags.filter((t) => t.automation === a.
             </section>
         </TransitionGroup>
 
-        <AutomationDialog v-model="editing" :automation="current" :is-new="isNew" @save="save" />
+        <GalleryDialog v-model="gallery" @pick="fromGallery" />
+        <AutomationEditor v-model="editing" :automation="current" :is-new="isNew" @save="save" />
+        <RunLogDialog v-model="log" :automation="logFor" />
     </div>
 </template>
 
 <style scoped>
-.notice {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    background: var(--tc);
-    color: var(--on-tc);
-}
 /* Every card has the same anatomy (head, one line of actions, the tag count and Write), so cards
    side by side in the grid are the same height: none stretched, no holes */
 .body {

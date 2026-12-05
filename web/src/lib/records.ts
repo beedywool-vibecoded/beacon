@@ -15,7 +15,8 @@ export type RecordSpec =
     | { type: 'sms'; number: string; body: string }
     | { type: 'email'; to: string; subject: string; body: string }
     | { type: 'app'; package: string; label?: string }
-    | { type: 'beacon'; id: string; key: string };
+    | { type: 'beacon'; id: string; key: string }
+    | { type: 'chore'; id: string; key: string };
 
 export type RecordType = RecordSpec['type'];
 
@@ -26,7 +27,7 @@ export interface DecodedRecord {
 }
 
 export interface RecordKind {
-    type: Exclude<RecordType, 'beacon'>;
+    type: Exclude<RecordType, 'beacon' | 'chore'>;
     label: string;
     hint: string;
     icon: IconName;
@@ -111,6 +112,8 @@ export function recordProblem(r: RecordSpec): string | null {
             return PACKAGE.test(r.package.trim()) ? null : 'Choose an app.';
         case 'beacon':
             return r.id && r.key ? null : 'This automation is not saved.';
+        case 'chore':
+            return r.id && r.key ? null : 'This chore is not saved.';
     }
 }
 
@@ -162,6 +165,8 @@ export function recordSummary(r: RecordSpec): string {
             return r.label || r.package;
         case 'beacon':
             return 'Beacon automation';
+        case 'chore':
+            return 'Beacon chore';
     }
 }
 
@@ -191,6 +196,8 @@ export function describeDecoded(d: DecodedRecord): { icon: IconName; title: stri
             return { icon: 'apps', title: 'Opens an app', value: f.label || f.package || '' };
         case 'beacon':
             return { icon: 'bolt', title: 'Beacon automation', value: f.name || 'Runs on this phone' };
+        case 'chore':
+            return { icon: 'chores', title: 'Beacon chore', value: f.name || 'Marks a chore done' };
         case 'mime':
             return { icon: 'info', title: 'Data', value: f.mime ?? '' };
         case 'external':

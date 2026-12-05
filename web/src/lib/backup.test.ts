@@ -2,22 +2,37 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backupName, makeBackup, parseBackup } from './backup.ts';
 import { ago, mergeScans } from './library.ts';
+import { migrateAutomation } from './actions.ts';
 
 const tag = { uid: '04:A2', name: 'Door', place: 'Hall', icon: 'door', type: 'NTAG215', lastScanned: 5 };
-const auto = { id: 'abc', key: 'k', name: 'Night', actions: [{ type: 'flashlight' as const, mode: 'on' as const }] };
+const auto = migrateAutomation({
+    id: 'abc',
+    key: 'k',
+    name: 'Night',
+    turns: [[{ id: 's1', type: 'flashlight', mode: 'on' }]],
+})!;
+const chore = {
+    id: 'c1',
+    key: 'ck',
+    name: 'Plants',
+    icon: 'plant',
+    schedule: { kind: 'every' as const, every: 3, unit: 'days' as const },
+    created: 1,
+};
 
 test('a backup reads back as it was saved', () => {
-    const b = makeBackup([tag], [auto], new Date('2026-12-05T10:00:00Z'));
+    const b = makeBackup([tag], [auto], [chore], new Date('2026-12-05T10:00:00Z'));
     const back = parseBackup(JSON.stringify(b));
     assert.deepEqual(back.tags[0], { ...tag, automation: undefined });
     assert.deepEqual(back.automations, [auto]);
+    assert.deepEqual(back.chores, [chore]);
     assert.equal(backupName(new Date('2026-12-05T10:00:00Z')), 'beacon-2026-12-05.json');
 });
 
 test('other files are refused with a message for people', () => {
     assert.throws(() => parseBackup('not json'), /not a Beacon backup/);
     assert.throws(() => parseBackup('{"app":"other"}'), /not a Beacon backup/);
-    assert.throws(() => parseBackup('{"app":"beacon","version":2}'), /newer Beacon/);
+    assert.throws(() => parseBackup('{"app":"beacon","version":3}'), /newer Beacon/);
     assert.throws(() => parseBackup('{"app":"beacon","version":1,"tags":[{"name":"x"}]}'), /damaged/);
 });
 
@@ -34,4 +49,25 @@ test('ago', () => {
     assert.equal(ago(now - 5 * 60_000, now), '5 min ago');
     assert.equal(ago(now - 3 * 3600_000, now), '3 h ago');
     assert.equal(ago(now - 86400_000, now), 'Yesterday');
+});
+
+test('a 0.1 backup (version 1, actions) comes back as steps', () => {
+    const old = {
+        app: 'beacon',
+        version: 1,
+        tags: [],
+        automations: [
+            {
+                id: 'a',
+                key: 'k',
+                name: 'N',
+                actions: [{ type: 'wifi' }, { type: 'volume', stream: 'ring', level: 30 }],
+            },
+        ],
+    };
+    const b = parseBackup(JSON.stringify(old));
+    assert.equal(b.automations[0]!.turns[0]!.length, 2);
+    assert.equal(b.automations[0]!.turns[0]![0]!.type, 'panel');
+    assert.equal(b.automations[0]!.turns[0]![1]!.level, 30);
+    assert.deepEqual(b.chores, []);
 });

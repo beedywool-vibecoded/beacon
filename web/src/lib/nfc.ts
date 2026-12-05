@@ -2,7 +2,7 @@
 // screenshots) the fake in nfcFake.ts stands in, so every page can be shown without a phone.
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { DecodedRecord, RecordSpec } from './records';
-import type { Action } from './actions';
+import type { Automation } from './actions';
 
 export interface NfcState {
     /** The phone has NFC */
@@ -63,9 +63,60 @@ export interface InstalledApp {
     label: string;
 }
 
+/** What Android allows Beacon (the names of steps.ts `Need`, plus exact alarms) */
 export interface Permissions {
     /** Do Not Disturb access (notification policy): DND and silent ring mode need it */
     dnd: boolean;
+    writeSettings: boolean;
+    notifications: boolean;
+    location: boolean;
+    bluetooth: boolean;
+    localNetwork: boolean;
+    callPhone: boolean;
+    sendSms: boolean;
+    /** Long waits and chores on time; without it Android may run them a few minutes late */
+    exactAlarm: boolean;
+}
+
+export type PermissionName = keyof Permissions;
+
+/** One step's outcome in the run log (written by the native engine) */
+export interface StepResult {
+    id: string;
+    type: string;
+    result: 'ok' | 'skipped' | 'failed';
+    note?: string;
+}
+
+/** One run of an automation (Preferences RUNS_KEY, the last 50, newest first) */
+export interface RunEntry {
+    at: number;
+    id: string;
+    name: string;
+    /** tag, try (Try it now), button (a notification's button), confirm, resume (after a long wait) */
+    source: string;
+    turn: number;
+    ok: boolean;
+    steps: StepResult[];
+}
+
+export interface BleDevice {
+    address: string;
+    name: string;
+    rssi: number;
+}
+
+export interface EncodedFile {
+    /** Id of the stored job (the printer's own language, ready to send) */
+    job: string;
+    file: string;
+    pages: number;
+}
+
+export interface ShortcutApp {
+    /** package/class of the app's shortcut maker */
+    component: string;
+    label: string;
 }
 
 export interface BeaconNfcPlugin {
@@ -79,8 +130,26 @@ export interface BeaconNfcPlugin {
     permissions(): Promise<Permissions>;
     /** Opens the system page where Do Not Disturb access is given */
     requestDnd(): Promise<void>;
-    /** Runs actions now, as a tag would (Try it) */
-    run(o: { actions: Action[] }): Promise<{ done: string[] }>;
+    /** Asks Android for one permission (a dialog, or its settings page) */
+    request(o: { name: PermissionName }): Promise<Permissions>;
+    /** Runs an automation now, as a tag would (Try it now): resolves with its run log entry */
+    run(o: { automation: Automation; turn?: number }): Promise<{ run: RunEntry }>;
+    /** Looks for light strips over Bluetooth for a few seconds (read only) */
+    lightsScan(): Promise<{ devices: BleDevice[] }>;
+    /** Chores changed: the native side re-arms its one alarm and refreshes notifications */
+    syncChores(): Promise<void>;
+    /** Marks a chore done now */
+    choreDone(o: { id: string }): Promise<void>;
+    /** Apps that offer shortcuts to pick from */
+    shortcutApps(): Promise<{ apps: ShortcutApp[] }>;
+    /** Opens an app's shortcut maker; null when cancelled or when the app keeps them for launchers */
+    makeShortcut(o: { component: string }): Promise<{ shortcut: string | null; label: string }>;
+    /** Picks a PDF or a picture and turns it into a print job once */
+    encodeFile(o: { gray: boolean; copies: number }): Promise<EncodedFile | null>;
+    /** Removes a stored print job (its step was deleted) */
+    dropJob(o: { job: string }): Promise<void>;
+    /** The page a notification opened Beacon at ("/chores"), once; null otherwise */
+    pendingPath(): Promise<{ path: string | null }>;
     /** Saves a text file where the person chooses (system file picker) */
     saveFile(o: { name: string; text: string }): Promise<{ saved: boolean }>;
     /** Opens a text file the person picks */
