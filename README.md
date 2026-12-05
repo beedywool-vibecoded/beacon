@@ -68,9 +68,9 @@ tag's payload as an extra. Get the automation's (or chore's) `id` and `key` from
 (Settings → Data → Backup → Export). Then run:
 
 ```sh
-adb shell am start -n casa.mignon.beacon.debug/casa.mignon.beacon.AutomationActivity \
+adb shell am start -n casa.mignon.beacon.debug/casa.mignon.beacon.DebugRunActivity \
     --es casa.mignon.beacon.TEST_PAYLOAD '<id>.<key>'      # an automation
-adb shell am start -n casa.mignon.beacon.debug/casa.mignon.beacon.AutomationActivity \
+adb shell am start -n casa.mignon.beacon.debug/casa.mignon.beacon.DebugRunActivity \
     --es casa.mignon.beacon.TEST_CHORE '<id>.<key>'        # a chore marked done
 ```
 

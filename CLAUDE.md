@@ -109,6 +109,11 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 
 ## Never
 
+- Drop `android:permission="android.permission.DISPATCH_NFC_MESSAGE"` from an activity with an NFC
+  filter (`AutomationActivity`): since Android 17 (target 37) the NFC service hands a tag only to an
+  activity guarded by it, and tags silently do nothing with Beacon closed. That also keeps adb out:
+  debug builds start runs through `DebugRunActivity` (`src/debug/`).
+
 - Edit, copy or shadow a kit file: use an extension point, or change the kit and release it
   (the kit's CLAUDE.md). The kit's update extension point (`updates`) came from this app.
 - Put the keystore or its passwords in the repo. They live in `~/.android/beaconshield-release.jks`,
@@ -143,7 +148,7 @@ needs more than 4.5 GB and has no NFC: test NFC on a real phone.
 
 Debug builds (`applicationIdSuffix ".debug"`, `src/debug/AndroidManifest.xml` drops Shield's
 signature permission) install next to the owner's release app and accept `TEST_PAYLOAD` / `TEST_CHORE`
-extras (README). Uninstall the debug app when done: its NDEF filter competes with the release app's.
+extras through the debug-only `DebugRunActivity` (README). Uninstall the debug app when done: its NDEF filter competes with the release app's.
 **No printing**: 0.2.0 had Print steps (a GPL port of foo2hbpl1); the owner removed printing in
 0.2.1. A stored print step is shown as "This step isn't available anymore" (Remove) and skipped by
 the engine with that line in the run log (`Steps.REMOVED`, `isGone` in `steps.ts`). Don't bring it
