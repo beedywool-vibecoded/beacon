@@ -35,3 +35,7 @@ assets/
 # This repo: runtime data, reference screenshots
 server/data/
 docs/reference/
+
+# The Android project (Gradle, Kotlin, XML: not Prettier's) and what Capacitor copies into it
+android/
+screenshots/

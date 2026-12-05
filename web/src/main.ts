@@ -1,15 +1,17 @@
 import { createApp } from 'vue';
-import { kit } from '@beedywool/kit';
+import { kit, appVersion, githubReleaseUpdater } from '@beedywool/kit';
 import '@beedywool/kit/styles.css';
 import './styles.css';
 import App from './App.vue';
 import { router } from './router';
-import { APP, MARK, THEME } from './app';
+import { APP, MARK, REPO, THEME } from './app';
 import { ICONS } from './icons';
+import { BeaconNfc } from './lib/nfc';
 
-// The kit's install: theme first (the first paint has the right colors, the Launcher's in its frame),
-// then the PWA, tooltips, tab titles, the app lock and the Launcher's links. Every optional feature
-// the template shows is on here; a new app turns off what its owner didn't ask for (docs/new-app.md).
+// The kit's install. Beacon is a Capacitor app on the phone: no service worker or install prompt
+// (`pwa: false`, no App card), no sign-in, and its updates are the GitHub releases' APK, checked from
+// Settings → About. The repository is private, so the check usually ends on "Open releases" (GitHub's
+// sign-in in the browser); a public one would download and install the APK directly.
 createApp(App)
     .use(router)
     .use(kit, {
@@ -18,9 +20,13 @@ createApp(App)
         icons: ICONS,
         router,
         theme: THEME,
-        lock: true,
-        launcherLink: true,
-        // Settings: notifications under Account (PushControl on /api/push)
-        settings: { push: '/push' },
+        pwa: false,
+        settings: { auth: false, appCard: false },
+        updates: githubReleaseUpdater({
+            repo: REPO,
+            current: appVersion(),
+            install: (url) => BeaconNfc.installApk({ url }),
+            open: (url) => BeaconNfc.openUrl({ url }),
+        }),
     })
     .mount('#app');

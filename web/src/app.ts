@@ -1,36 +1,30 @@
-// The app's identity on the web side. Change these once when starting a new app from the
-// template (docs/new-app.md); main.ts hands them to the kit (`app.use(kit, { app: APP, mark: MARK })`)
-// and the app's own pages read them here.
+// Beacon's identity on the web side: main.ts hands it to the kit (`app.use(kit, { app: APP, mark: MARK })`)
+// and the pages read it here.
 import type { KitApp, KitMark, ThemeConfig } from '@beedywool/kit';
 import type { NavItem } from '@beedywool/kit/components/AppShell.vue';
 
 export const APP = {
-    /** Shown in the tab title, notifications and texts ("Add Template to the Home Screen") */
-    name: 'Template',
-    /** The wordmark at the top of every page: the name in capitals, letter-spaced (the kit's AppShell) */
-    brand: 'TEMPLATE',
-    /** Prefix of everything kept in localStorage ("template.seed", "template.applock"…) */
-    id: 'template',
-    /**
-     * One sentence under the name on the sign-in page: what the app is for, to whoever lands there.
-     * Plain, short, ends with a period (the kit's docs/design.md §14). Empty: no line (an app meant
-     * to be discreet).
-     */
-    description: 'The look, rules and pieces every app starts from.',
-} as const satisfies KitApp & { description: string };
+    /** Shown in the tab title and texts */
+    name: 'Beacon',
+    /** The wordmark at the top of every page */
+    brand: 'BEACON',
+    /** Prefix of everything the kit keeps in localStorage ("beacon.seed"…) */
+    id: 'beacon',
+} as const satisfies KitApp;
 
-/** The mark: the cookie with this filled glyph (the same glyph as the app icons, tools/build-app-icons.mjs) */
-export const MARK: KitMark = { glyph: 'gallery' };
+/** The GitHub repository whose releases carry the APK (Settings → About checks it) */
+export const REPO = 'beedywool-vibecoded/beacon';
 
-/**
- * The sections: rail on a computer, bottom bar on a phone (at most 4 there). The Components page can
- * leave the list before release and stay reachable by its address.
- */
+/** The mark: the cookie with this filled glyph (the same glyph as the app icon) */
+export const MARK: KitMark = { glyph: 'contactless' };
+
+/** Four sections: they all fit the phone's bottom bar, no hub. */
 export const NAV: NavItem[] = [
-    { to: '/', label: 'Home', icon: 'home' },
-    { to: '/components', label: 'Components', icon: 'gallery' },
+    { to: '/', label: 'Tags', icon: 'nfc', also: ['/tag'] },
+    { to: '/write', label: 'Write', icon: 'write' },
+    { to: '/automations', label: 'Automations', short: 'Actions', icon: 'bolt' },
     { to: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
-/** The theme: Launcher hello says where notifications are turned on, and that the server relays them */
-export const THEME: ThemeConfig = { launcher: { notifications: '/settings/account', relay: true } };
+/** No notifications, nothing to tell the Launcher: the kit's defaults, under Beacon's own keys */
+export const THEME: ThemeConfig = { storageKey: 'beacon' };

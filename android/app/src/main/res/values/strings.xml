@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Beacon</string>
+    <string name="title_activity_main">Beacon</string>
+    <string name="package_name">casa.mignon.beacon</string>
+    <string name="custom_url_scheme">casa.mignon.beacon</string>
+    <string name="automation_missing">This tag\'s automation is not on this phone.</string>
+    <string name="shield_permission_label">Control Shield</string>
+    <string name="shield_permission_description">Turn Shield on or off.</string>
+</resources>

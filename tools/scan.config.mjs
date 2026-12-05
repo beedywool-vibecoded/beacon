@@ -1,175 +1,74 @@
-// The app's part of the kit's jump scan and alignment check (node_modules/@beedywool/kit/tools):
-// its port, the pages and interactions to play, the toolbars and dialogs to measure. A new app adds
-// its own pages here (docs/design.md in the kit, "Jump scan" and "Toolbars on one centre line").
-//   npm run jumpscan -- http://localhost:8080 [--only components-select,dialog] [--dialogs]
-//   npm run aligncheck -- http://localhost:8080
-export default {
-    port: 8080,
+// Beacon's part of the kit's jump scan and alignment check (node_modules/@beedywool/kit/tools): the
+// port of `vite preview` (web/, fake NFC bridge), the pages and interactions to play, the toolbars and
+// dialogs to measure (docs/design.md in the kit, "Jump scan" and "Toolbars on one centre line").
+//   cd web && npm run build && npx vite preview --port 4173
+//   npm run jumpscan -- http://localhost:4173 [--only tags-scan,automation-new] [--dialogs]
+//   npm run aligncheck -- http://localhost:4173
+const scan = (p) => p.getByRole('button', { name: 'Scan a tag' }).first();
+const newAutomation = (p) => p.getByRole('button', { name: /New automation|New/ }).first();
 
-    jumpscan: ({ BASE, wait, settle, click, snap, closeDialog, dialogStillOpen }) => ({
+export default {
+    port: 4173,
+
+    jumpscan: ({ BASE, wait, settle, click, snap, closeDialog }) => ({
         scenarios: [
-            { name: 'home', path: '/', run: async () => {} },
+            { name: 'tags', path: '/', run: async () => {} },
             {
-                name: 'components',
-                path: '/components',
-                run: async (p) => p.mouse.wheel(0, 1600).then(() => settle(p)),
-            },
-            {
-                name: 'components-select',
-                path: '/components',
+                // The fake bridge taps a tag after 1.5 s: the dialog, then the tag's page
+                name: 'tags-scan',
+                path: '/',
                 run: async (p) => {
-                    await click(p, p.getByRole('combobox', { name: 'City' }));
+                    await click(p, scan(p));
                     await settle(p);
                     await snap(p, 'open');
-                    await p.keyboard.press('Escape');
+                    await wait(p, 2500);
                     await settle(p);
                 },
             },
+            { name: 'write', path: '/write', run: async (p) => p.mouse.wheel(0, 1600).then(() => settle(p)) },
+            { name: 'automations', path: '/automations', run: async () => {} },
             {
-                name: 'components-menu',
-                path: '/components',
+                name: 'automation-new',
+                path: '/automations',
                 run: async (p) => {
-                    await click(p, p.getByRole('button', { name: 'Example actions' }));
-                    await settle(p);
-                    await snap(p, 'open');
-                    await p.keyboard.press('Escape');
-                    await settle(p);
-                },
-            },
-            {
-                name: 'dialog',
-                path: '/components',
-                run: async (p) => {
-                    await click(p, p.getByRole('button', { name: 'Dialog', exact: true }));
+                    await click(p, newAutomation(p));
                     await settle(p);
                     await snap(p, 'open');
                     await closeDialog(p);
                 },
             },
-            {
-                name: 'dialog-select',
-                path: '/components',
-                run: async (p) => {
-                    await click(p, p.getByRole('button', { name: 'Large dialog' }));
-                    await settle(p);
-                    await click(p, p.locator('dialog[open]').getByRole('combobox', { name: 'City' }));
-                    await settle(p);
-                    await snap(p, 'open');
-                    await p.keyboard.press('Escape');
-                    await settle(p);
-                    await dialogStillOpen(p);
-                    await closeDialog(p);
-                },
-            },
-            {
-                name: 'fullscreen-dialog',
-                path: '/components',
-                run: async (p) => {
-                    await click(p, p.getByRole('button', { name: 'Full-screen dialog' }));
-                    await settle(p);
-                    await snap(p, 'open');
-                    await closeDialog(p);
-                },
-            },
-            {
-                name: 'switches',
-                path: '/components',
-                run: async (p) => {
-                    for (const label of ['Reveal', 'Grow', 'Collapse']) {
-                        await click(p, p.getByRole('switch', { name: label }));
-                        await settle(p);
-                    }
-                },
-            },
-            {
-                name: 'settings',
-                path: '/settings',
-                run: async (p) => p.mouse.wheel(0, 1600).then(() => settle(p)),
-            },
-            {
-                // Every tab, there and back: the height glides, nothing below jumps
-                name: 'settings-tabs',
-                path: '/settings',
-                run: async (p) => {
-                    for (const label of ['Storage', 'Account', 'Admin', 'General']) {
-                        await click(p, p.locator('.ptab', { hasText: label }));
-                        await settle(p);
-                    }
-                },
-            },
-            {
-                name: 'settings-fold',
-                path: '/settings/admin',
-                run: async (p) => {
-                    // every card that folds, closed then opened again
-                    const heads = p.locator('.card button[aria-expanded]');
-                    const n = await heads.count();
-                    for (let i = 0; i < n; i++) {
-                        await click(p, heads.nth(i));
-                        await settle(p);
-                        await click(p, heads.nth(i));
-                        await settle(p);
-                    }
-                },
-            },
-            // Every dialog of the app opened once, nothing touched inside: the dialog-height probe
-            // checks none of them grows or shrinks after its open animation. `--only dialogs` (or
-            // `--dialogs`). A new app adds its own dialogs to the list.
+            { name: 'settings', path: '/settings', run: async (p) => p.mouse.wheel(0, 1600).then(() => settle(p)) },
             {
                 name: 'dialogs',
-                path: '/components',
+                path: '/',
                 opt: 'dialogs',
-                timeoutMs: 300000,
+                timeoutMs: 120000,
                 run: async (p) => {
                     const list = [
-                        ['/components', () => click(p, p.getByRole('button', { name: 'Dialog', exact: true }))],
-                        ['/components', () => click(p, p.getByRole('button', { name: 'Large dialog' }))],
-                        ['/components', () => click(p, p.getByRole('button', { name: 'Full-screen dialog' }))],
+                        ['/', () => click(p, scan(p))],
+                        ['/automations', () => click(p, newAutomation(p))],
                     ];
-                    // Each page load starts the probe again: what it found so far is kept on this side
-                    const keep = async () => {
-                        const got = await p.evaluate(() => ({
-                            d: window.__dialogs ?? [],
-                            seen: window.__dialogsSeen ?? [],
-                        }));
-                        p.__dialogs.push(...got.d);
-                        p.__dialogsSeen.push(...got.seen);
-                    };
                     for (const [path, open] of list) {
-                        await keep();
                         await p.goto(BASE + path, { waitUntil: 'load' });
                         await p.evaluate(() => (window.__sampling = true));
                         await wait(p, 1500);
                         await open().catch(() => {});
-                        await wait(p, 1800);
+                        await wait(p, 1000);
                         await p.keyboard.press('Escape');
                         await wait(p, 600);
                     }
-                },
-            },
-            // Proves the detector: a block put above the page without animation must be caught
-            {
-                name: 'selftest',
-                path: '/settings',
-                selftest: true,
-                run: async (p) => {
-                    await p.evaluate(() => {
-                        const d = document.createElement('div');
-                        d.className = 'card';
-                        d.style.height = '80px';
-                        document.querySelector('.page')?.prepend(d);
-                    });
-                    await wait(p, 600);
                 },
             },
         ],
     }),
 
     aligncheck: () => ({
-        pages: ['/', '/components', '/settings', '/settings/storage', '/settings/account', '/settings/admin'],
-        // Rows whose controls share one centre line, measured on every page (the top bar always is)
-        toolbars: ['.bar', '.card-head', '.btn-group', '.segmented'],
-        // Dialogs of the Components page, opened by their button: their head and actions
-        componentDialogs: ['Dialog', 'Large dialog', 'Full-screen dialog'],
+        pages: ['/', '/write', '/automations', '/settings'],
+        toolbars: ['.card-head', '.page-title'],
+        dialogs: [
+            { name: 'scan', path: '/', open: (p) => scan(p).click() },
+            { name: 'automation', path: '/automations', open: (p) => newAutomation(p).click() },
+        ],
+        componentDialogs: [],
     }),
 };

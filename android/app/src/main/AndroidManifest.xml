@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Shield's control permission (docs/shield-intent.md). Declared here too, with the same
+         signature level: whichever of the two apps is installed first defines it, and only apps
+         signed with the same key (Beacon and Shield) are granted it. -->
+    <permission
+        android:name="casa.mignon.shield.permission.CONTROL"
+        android:description="@string/shield_permission_description"
+        android:label="@string/shield_permission_label"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="casa.mignon.shield.permission.CONTROL" />
+    <uses-permission android:name="android.permission.NFC" />
+    <!-- Settings → About: the GitHub releases check and the update's download -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Do Not Disturb and silent mode (the person grants it in Android's settings) -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Installing an update downloaded from the releases (Android asks each time) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Not required: Beacon still opens (and says so) on a phone without NFC -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+
+    <queries>
+        <!-- The app picker and "Open an app": launchable apps only, not every package -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="casa.mignon.shield" />
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:exported="true"
+            android:label="@string/title_activity_main"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme.NoActionBarLaunch">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Tag automations, even with Beacon closed: only tags carrying Beacon's own record start it.
+             Transparent, own task, not in recents, never starts the WebView. -->
+        <activity
+            android:name=".AutomationActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/AutomationTheme">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="ext"
+                    android:pathPrefix="/casa.mignon.beacon:a"
+                    android:scheme="vnd.android.nfc" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>
