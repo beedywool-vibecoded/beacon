@@ -8,8 +8,24 @@ import android.nfc.Tag
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
-import casa.mignon.beacon.automation.ActionRunner
-import casa.mignon.beacon.automation.Automations
+import android.Manifest
+import android.app.AlarmManager
+import android.os.Build
+import android.provider.OpenableColumns
+import casa.mignon.beacon.automation.AndroidEffects
+import casa.mignon.beacon.automation.Runner
+import casa.mignon.beacon.automation.Steps
+import casa.mignon.beacon.automation.readNBytesCompat
+import casa.mignon.beacon.chores.Chores
+import casa.mignon.beacon.lights.BleLight
+import casa.mignon.beacon.print.FileJob
+import casa.mignon.beacon.print.Jobs
+import casa.mignon.beacon.print.Paper
+import casa.mignon.beacon.print.PrintException
+import com.getcapacitor.PermissionState
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+import java.time.LocalDateTime
 import casa.mignon.beacon.nfc.Op
 import casa.mignon.beacon.nfc.ScanError
 import casa.mignon.beacon.nfc.TagInfo
@@ -34,7 +50,17 @@ import java.net.URL
  * and only while Beacon is in front; Android turns it off when the activity pauses and it comes back
  * on resume if the scan still waits. Nothing runs in the background.
  */
-@CapacitorPlugin(name = "BeaconNfc")
+@CapacitorPlugin(
+    name = "BeaconNfc",
+    permissions = [
+        Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
+        Permission(alias = "location", strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION]),
+        Permission(alias = "bluetooth", strings = [Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT]),
+        Permission(alias = "localNetwork", strings = [AndroidEffects.LOCAL_NETWORK]),
+        Permission(alias = "callPhone", strings = [Manifest.permission.CALL_PHONE]),
+        Permission(alias = "sendSms", strings = [Manifest.permission.SEND_SMS]),
+    ],
+)
 class BeaconNfcPlugin : Plugin() {
     private var pending: PluginCall? = null
     private var pendingOp: Op? = null
@@ -132,6 +158,7 @@ class BeaconNfcPlugin : Plugin() {
     override fun handleOnResume() {
         super.handleOnResume()
         if (pending != null) enableReader()
+        settingsCall?.let { settingsCall = null; it.resolve(currentPermissions()) }
     }
 
     override fun handleOnPause() {
@@ -171,11 +198,25 @@ class BeaconNfcPlugin : Plugin() {
         call.resolve(JSObject().put("apps", list))
     }
 
-    @PluginMethod
-    fun permissions(call: PluginCall) {
+    private fun has(p: String) = context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun currentPermissions(): JSObject {
         val nm = context.getSystemService(NotificationManager::class.java)
-        call.resolve(JSObject().put("dnd", nm.isNotificationPolicyAccessGranted))
+        val am = context.getSystemService(AlarmManager::class.java)
+        return JSObject()
+            .put("dnd", nm.isNotificationPolicyAccessGranted)
+            .put("writeSettings", Settings.System.canWrite(context))
+            .put("notifications", nm.areNotificationsEnabled())
+            .put("location", has(Manifest.permission.ACCESS_FINE_LOCATION))
+            .put("bluetooth", if (Build.VERSION.SDK_INT >= 31) has(Manifest.permission.BLUETOOTH_SCAN) && has(Manifest.permission.BLUETOOTH_CONNECT) else true)
+            .put("localNetwork", Build.VERSION.SDK_INT < 37 || has(AndroidEffects.LOCAL_NETWORK))
+            .put("callPhone", has(Manifest.permission.CALL_PHONE))
+            .put("sendSms", has(Manifest.permission.SEND_SMS))
+            .put("exactAlarm", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
     }
+
+    @PluginMethod
+    fun permissions(call: PluginCall) = call.resolve(currentPermissions())
 
     @PluginMethod
     fun requestDnd(call: PluginCall) {
@@ -183,12 +224,165 @@ class BeaconNfcPlugin : Plugin() {
         call.resolve()
     }
 
+    /** A call waiting for the person to come back from a settings page (answered on resume). */
+    private var settingsCall: PluginCall? = null
+
+    @PluginMethod
+    fun request(call: PluginCall) {
+        val name = call.getString("name") ?: return call.reject("No permission.", "io")
+        val pkg = Uri.fromParts("package", context.packageName, null)
+        val page = when (name) {
+            "dnd" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            "writeSettings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
+            "exactAlarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
+            // Notifications turned off in Android's settings: no dialog any more, its page instead
+            "notifications" -> if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else null
+            else -> null
+        }
+        if (page != null) {
+            settingsCall?.resolve(currentPermissions())
+            settingsCall = call
+            startOutside(page)
+            return
+        }
+        if (name !in setOf("notifications", "location", "bluetooth", "localNetwork", "callPhone", "sendSms")) return call.resolve(currentPermissions())
+        if (getPermissionState(name) == PermissionState.DENIED) {
+            // Refused for good: Android shows no dialog any more, so Beacon's page in Settings opens
+            settingsCall?.resolve(currentPermissions())
+            settingsCall = call
+            startOutside(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+            return
+        }
+        requestPermissionForAlias(name, call, "onPermission")
+    }
+
+    @PermissionCallback
+    private fun onPermission(call: PluginCall) {
+        call.resolve(currentPermissions())
+        if (call.getString("name") == "notifications") Thread { Chores.sync(context) }.start()
+    }
+
+    /** Runs an automation as a tag would, with Beacon in front ("Try it now"); resolves with its log. */
     @PluginMethod
     fun run(call: PluginCall) {
-        val actions = Automations.parseActions(call.getArray("actions", JSArray()).toString())
-        activity.runOnUiThread {
-            ActionRunner(activity).run(actions) { notes -> call.resolve(JSObject().put("done", JSArray(notes))) }
+        val a = Steps.parseAutomation(call.getObject("automation")) ?: return call.reject("This automation is incomplete.", "io")
+        val turn = if (call.data.has("turn")) call.getInt("turn") else null
+        Runner.run(context.applicationContext, a, "try", foreground = true, turn = turn) { done ->
+            call.resolve(JSObject().put("run", done.log ?: JSONObject.NULL))
         }
+    }
+
+    @PluginMethod
+    fun lightsScan(call: PluginCall) {
+        BleLight.scan(context, 5000) { list, error ->
+            if (list == null) return@scan call.reject(error ?: "Bluetooth is off.", "io")
+            val arr = JSArray()
+            list.forEach { arr.put(JSObject().put("address", it.address).put("name", it.name).put("rssi", it.rssi)) }
+            call.resolve(JSObject().put("devices", arr))
+        }
+    }
+
+    @PluginMethod
+    fun syncChores(call: PluginCall) {
+        Thread {
+            Chores.sync(context)
+            call.resolve()
+        }.start()
+    }
+
+    @PluginMethod
+    fun choreDone(call: PluginCall) {
+        val id = call.getString("id") ?: return call.reject("No chore.", "io")
+        Thread {
+            if (Chores.markDone(context, id)) call.resolve() else call.reject("This chore is gone.", "io")
+        }.start()
+    }
+
+    @PluginMethod
+    fun shortcutApps(call: PluginCall) {
+        val pm = context.packageManager
+        val list = JSArray()
+        pm.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), 0)
+            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+            .forEach { r ->
+                val label = r.loadLabel(pm).toString()
+                val app = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(r.activityInfo.packageName, 0)).toString() }.getOrDefault("")
+                list.put(JSObject().put("component", "${r.activityInfo.packageName}/${r.activityInfo.name}").put("label", if (app.isNotEmpty() && app != label) "$app: $label" else label))
+            }
+        call.resolve(JSObject().put("apps", list))
+    }
+
+    @PluginMethod
+    fun makeShortcut(call: PluginCall) {
+        val comp = call.getString("component")?.split('/') ?: return call.reject("No app.", "io")
+        if (comp.size != 2) return call.reject("No app.", "io")
+        val intent = Intent(Intent.ACTION_CREATE_SHORTCUT).setClassName(comp[0], comp[1])
+        try {
+            startActivityForResult(call, intent, "onShortcut")
+        } catch (e: Exception) {
+            call.reject("This app's shortcuts can't be picked here.", "io")
+        }
+    }
+
+    @ActivityCallback
+    private fun onShortcut(call: PluginCall?, result: ActivityResult) {
+        call ?: return
+        val data = result.data
+        @Suppress("DEPRECATION")
+        val target = data?.getParcelableExtra<Intent>(Intent.EXTRA_SHORTCUT_INTENT)
+        @Suppress("DEPRECATION")
+        val label = data?.getStringExtra(Intent.EXTRA_SHORTCUT_NAME).orEmpty()
+        // Newer apps answer with a pin request only a launcher may accept: nothing Beacon can keep
+        call.resolve(JSObject().put("shortcut", target?.toUri(Intent.URI_INTENT_SCHEME) ?: JSONObject.NULL).put("label", label))
+    }
+
+    @PluginMethod
+    fun encodeFile(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+        startActivityForResult(call, intent, "onPrintFile")
+    }
+
+    @ActivityCallback
+    private fun onPrintFile(call: PluginCall?, result: ActivityResult) {
+        call ?: return
+        val uri = result.data?.data ?: return call.resolve(JSObject().put("job", JSONObject.NULL))
+        val gray = call.getBoolean("gray", true) ?: true
+        val copies = call.getInt("copies", 1) ?: 1
+        Thread {
+            try {
+                val cr = context.contentResolver
+                val mime = cr.getType(uri)
+                val name = cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                } ?: "File"
+                val r = FileJob.encode(context, uri, mime, FileJob.Options(!gray, Paper.A4, copies), name, LocalDateTime.now())
+                val job = Jobs.save(context, r.bytes)
+                call.resolve(JSObject().put("job", job).put("file", name).put("pages", r.pages))
+            } catch (e: PrintException) {
+                call.reject(e.message, "io")
+            } catch (e: Exception) {
+                call.reject("This file could not be read.", "io")
+            }
+        }.start()
+    }
+
+    @PluginMethod
+    fun dropJob(call: PluginCall) {
+        call.getString("job")?.let { Jobs.drop(context, it) }
+        call.resolve()
+    }
+
+    /** The page a notification opened Beacon at, once ("/chores"), or null. */
+    @PluginMethod
+    fun pendingPath(call: PluginCall) {
+        val p = MainActivity.pendingPath
+        MainActivity.pendingPath = null
+        call.resolve(JSObject().put("path", p ?: JSONObject.NULL))
     }
 
     @PluginMethod
@@ -285,15 +479,4 @@ class BeaconNfcPlugin : Plugin() {
     private fun startOutside(intent: Intent) {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-}
-
-private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buf = ByteArray(8192)
-    while (out.size() < limit) {
-        val n = read(buf, 0, minOf(buf.size, limit - out.size()))
-        if (n < 0) break
-        out.write(buf, 0, n)
-    }
-    return out.toByteArray()
 }

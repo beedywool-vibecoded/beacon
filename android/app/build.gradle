@@ -40,6 +40,11 @@ android {
         }
     }
     buildTypes {
+        // A debug build installs next to the release one (its own data, nothing of the owner's
+        // touched) and can't hold Shield's signature permission (src/debug/AndroidManifest.xml)
+        debug {
+            applicationIdSuffix ".debug"
+        }
         release {
             if (keystore) signingConfig signingConfigs.release
             // A lean APK: R8 shrinks the code, unused resources go

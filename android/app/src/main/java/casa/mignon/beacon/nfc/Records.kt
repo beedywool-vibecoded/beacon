@@ -11,6 +11,8 @@ class RecordException(message: String) : Exception(message)
 object Records {
     /** The external type of an automation record: "casa.mignon.beacon:a", payload "<id>.<key>". */
     const val BEACON_TYPE = "casa.mignon.beacon:a"
+    /** A chore's record: "casa.mignon.beacon:c", payload "<id>.<key>" (tapped: the chore is done). */
+    const val CHORE_TYPE = "casa.mignon.beacon:c"
     /** Android Application Record: the package that handles the tag. */
     const val AAR_TYPE = "android.com:pkg"
 
@@ -63,6 +65,13 @@ object Records {
                 }
                 Ndef.external(BEACON_TYPE, "$id.$key".toByteArray(Charsets.US_ASCII))
             }
+            "chore" -> {
+                val id = f("id"); val key = f("key")
+                if (!Regex("^[0-9a-f]{4,64}$").matches(id) || !Regex("^[0-9a-f]{8,128}$").matches(key)) {
+                    throw RecordException("This chore is not saved.")
+                }
+                Ndef.external(CHORE_TYPE, "$id.$key".toByteArray(Charsets.US_ASCII))
+            }
             else -> throw RecordException("Beacon can't write this kind of record.")
         }
     }
@@ -73,8 +82,13 @@ object Records {
     }
 
     /** The id and key an automation record carries, or null for any other record. */
-    fun beaconPayload(rec: Rec): Pair<String, String>? {
-        if (rec.tnf != Tnf.EXTERNAL || rec.typeText != BEACON_TYPE) return null
+    fun beaconPayload(rec: Rec): Pair<String, String>? = idKey(rec, BEACON_TYPE)
+
+    /** The id and key a chore record carries. */
+    fun chorePayload(rec: Rec): Pair<String, String>? = idKey(rec, CHORE_TYPE)
+
+    private fun idKey(rec: Rec, kind: String): Pair<String, String>? {
+        if (rec.tnf != Tnf.EXTERNAL || rec.typeText != kind) return null
         val text = String(rec.payload, Charsets.US_ASCII)
         val dot = text.indexOf('.')
         if (dot <= 0 || dot == text.lastIndex) return null
@@ -101,6 +115,7 @@ object Records {
             Tnf.EXTERNAL -> when {
                 type == AAR_TYPE -> Decoded("app", mapOf("package" to String(rec.payload, Charsets.US_ASCII)))
                 beaconPayload(rec) != null -> Decoded("beacon", mapOf("id" to beaconPayload(rec)!!.first))
+                chorePayload(rec) != null -> Decoded("chore", mapOf("id" to chorePayload(rec)!!.first))
                 else -> Decoded("external", mapOf("type" to type))
             }
             else -> Decoded("unknown", mapOf("type" to type))

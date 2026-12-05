@@ -19,6 +19,36 @@
     <!-- Installing an update downloaded from the releases (Android asks each time) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Steps of automations, each asked only when a step needs it (the editor's Allow) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />
+    <!-- "Only if on Wi-Fi …": Android shows the network's name only with location -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- The LED strip: a scan to pick it (never used for location), then connect, write, disconnect -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- The printer on the home network (Android 17 asks for it) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Long waits on time, and the one chore alarm re-armed after a restart -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+
     <!-- Not required: Beacon still opens (and says so) on a phone without NFC -->
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
@@ -29,6 +59,33 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <package android:name="casa.mignon.shield" />
+        <package android:name="net.dinglisch.android.taskerm" />
+        <!-- "App shortcut": the apps that make shortcuts -->
+        <intent>
+            <action android:name="android.intent.action.CREATE_SHORTCUT" />
+        </intent>
+        <!-- "Say something": the phone's voice -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Links, maps, the dialer, messages, the camera, alarms (whether something opens them) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
     </queries>
 
     <application
@@ -70,7 +127,48 @@
                     android:pathPrefix="/casa.mignon.beacon:a"
                     android:scheme="vnd.android.nfc" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="ext"
+                    android:pathPrefix="/casa.mignon.beacon:c"
+                    android:scheme="vnd.android.nfc" />
+            </intent-filter>
         </activity>
+
+        <!-- A popup step, "Run this automation?", what a tag holds: a kit-styled card, no WebView -->
+        <activity
+            android:name=".ui.PopupActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="casa.mignon.beacon.popup"
+            android:theme="@style/PopupTheme" />
+
+        <!-- A long wait is over: the run goes on (one alarm per waiting run, nothing else) -->
+        <receiver
+            android:name=".automation.ResumeReceiver"
+            android:exported="false" />
+
+        <!-- The one chore alarm, and a chore notification swiped away (it comes back) -->
+        <receiver
+            android:name=".chores.ChoreReceiver"
+            android:exported="false" />
+
+        <!-- Re-arms the chore alarm after a restart or a clock change. Off until a chore exists
+             (Chores.sync turns it on and off). -->
+        <receiver
+            android:name=".chores.BootReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
