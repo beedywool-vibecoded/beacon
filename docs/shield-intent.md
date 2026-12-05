@@ -29,8 +29,9 @@ then back on by itself, since Beacon 0.2.0). Same package, flags and permission 
 
 Shield turns itself off now and back on after that many minutes, keeping the time itself (Beacon
 sends one broadcast and forgets it). A new PAUSE replaces the running one; SET_ENABLED cancels it.
-If Shield is already off, a PAUSE does nothing (it must not turn Shield on later). **Shield doesn't
-implement it yet**: until it does, the broadcast is dropped and the step does nothing visible.
+If Shield is already off, a PAUSE does nothing (it must not turn Shield on later). Strict mode refuses
+it, like "turn off" (a toast says so). Shield implements it since 0.1.2: the pause is the same as the
+app's own (the Home page counts it down), longer.
 
 Beacon's code: `Shield` in `android/app/src/main/java/casa/mignon/beacon/automation/Shield.kt`.
 Before sending, Beacon checks Shield is installed (`<queries><package android:name="casa.mignon.shield"/>`)
@@ -77,7 +78,8 @@ update, a toast) if it wants one.
 signed with the same key) can deliver to it: any other app's broadcast is dropped by Android before
 Shield sees it. The receiver reads `getBooleanExtra(EXTRA_ENABLED, …)` (SET_ENABLED) or
 `getIntExtra(EXTRA_MINUTES, 0)` (PAUSE); a broadcast without its extra is ignored. The pause's end
-needs one alarm in Shield (`setAndAllowWhileIdle`, cancelled on SET_ENABLED), nothing running between. It does its work quickly (or hands it to `goAsync()`), with no service left running
+is a time Shield keeps (`pausedUntil`) and compares when something happens: no alarm, nothing running
+between. It does its work quickly (or hands it to `goAsync()`), with no service left running
 (the battery rules in [../CLAUDE.md](../CLAUDE.md) apply to Shield too).
 
 ## What protects it
