@@ -4,6 +4,7 @@ import { migrateAutomation, type Automation } from './actions.ts';
 import type { Chore } from './chores.ts';
 import type { SavedTag } from './library';
 import type { AppLink } from './appLinks.ts';
+import { readWebApps, type WebApp } from './pwas.ts';
 
 export interface Backup {
     app: 'beacon';
@@ -15,6 +16,8 @@ export interface Backup {
     chores: Chore[];
     /** The app connections (Settings → Apps), since 0.3.0; their tokens are in the automations too */
     apps?: Record<string, AppLink>;
+    /** Your web apps (Settings → Apps), since 0.3.1 */
+    webApps?: WebApp[];
 }
 
 export function makeBackup(
@@ -22,9 +25,10 @@ export function makeBackup(
     automations: Automation[],
     chores: Chore[] = [],
     now = new Date(),
-    apps: Record<string, AppLink> = {}
+    apps: Record<string, AppLink> = {},
+    webApps: WebApp[] = []
 ): Backup {
-    return { app: 'beacon', version: 2, saved: now.toISOString(), tags, automations, chores, apps };
+    return { app: 'beacon', version: 2, saved: now.toISOString(), tags, automations, chores, apps, webApps };
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -72,6 +76,7 @@ export function parseBackup(text: string): Backup {
         automations: automations as Automation[],
         chores,
         apps: readApps(data.apps),
+        webApps: readWebApps(data.webApps),
     };
 }
 

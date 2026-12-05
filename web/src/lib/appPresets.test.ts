@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { APPS, cleanUrl, relinkSteps, type AppLink } from './appLinks.ts';
 import { appPresets, appTemplates, type Get } from './appPresets.ts';
 import { expandPresets, registerPresetSource, unregisterPresetSource } from './presets.ts';
-import { PWAS } from './pwas.ts';
 import { stepIcon, stepProblem, stepSentence, type Step } from './steps.ts';
 
 const link: AppLink = { url: 'https://app.test', token: 'tok_1' };
@@ -25,12 +24,8 @@ const answers: Record<string, unknown> = {
 };
 const get: Get = async <T>(path: string) => answers[path] as T;
 
-test('every app has an address to start from and a check route', () => {
+test('every app has a check route', () => {
     for (const a of APPS) {
-        assert.ok(
-            PWAS.some((p) => p.id === a.id && p.url),
-            a.id
-        );
         assert.ok(a.check.startsWith('/api/'), a.id);
     }
 });

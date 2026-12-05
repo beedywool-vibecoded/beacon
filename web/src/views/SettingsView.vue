@@ -3,7 +3,8 @@
 // GitHub releases check): nothing of Beacon's is general enough to sit there. Beacon's own tabs:
 //   Access   what Android lets Beacon do (NFC, notifications, alarms…, and what some steps need)
 //   Devices  the light strip and Shield
-//   Apps     the owner's apps whose steps show under "Your apps" (address and token)
+//   Apps     the owner's apps whose steps show under "Your apps" (address and token), and the
+//            web apps the step "Your web apps" opens
 //   Data     the backup file, remembered values, the run log
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Icon, { type IconName } from '@beedywool/kit/components/Icon.vue';
@@ -14,7 +15,8 @@ import { confirmAction } from '@beedywool/kit/lib/confirm';
 import { BeaconNfc, type PermissionName, type Permissions } from '@/lib/nfc';
 import LightCard from '@/components/LightCard.vue';
 import AppLinksCard from '@/components/AppLinksCard.vue';
-import { links, restoreLinks } from '@/lib/appStore';
+import { links, restoreLinks, restoreWebApps, webApps } from '@/lib/appStore';
+import WebAppsCard from '@/components/WebAppsCard.vue';
 import { NEED_TEXT } from '@/lib/steps';
 import { nfc, readNfcState } from '@/lib/nfcState';
 import { backupName, makeBackup, parseBackup } from '@/lib/backup';
@@ -84,7 +86,7 @@ async function exportBackup() {
     busy.value = true;
     try {
         const text = JSON.stringify(
-            makeBackup(store.tags, store.automations, store.chores, new Date(), { ...links }),
+            makeBackup(store.tags, store.automations, store.chores, new Date(), { ...links }, [...webApps]),
             null,
             2
         );
@@ -111,6 +113,7 @@ async function importBackup() {
         if (!ok) return;
         await restoreBackup(backup);
         if (backup.apps && Object.keys(backup.apps).length) await restoreLinks(backup.apps);
+        if (backup.webApps?.length) await restoreWebApps(backup.webApps);
         toast('Backup restored.');
     } catch (e) {
         toast(e instanceof Error ? e.message : 'This file could not be read.', true);
@@ -222,7 +225,14 @@ const shieldText = computed(() => {
         </template>
 
         <template #tab-apps>
-            <AppLinksCard />
+            <div class="cols">
+                <div class="col">
+                    <AppLinksCard />
+                </div>
+                <div class="col">
+                    <WebAppsCard />
+                </div>
+            </div>
         </template>
 
         <template #tab-data>

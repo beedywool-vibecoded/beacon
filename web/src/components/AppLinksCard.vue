@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Settings → Apps: the owner's apps Beacon can talk to. One linked row per app (connected or not); a
-// tap opens its dialog: the address (filled in), the token made in that app, Save (checked first),
+// tap opens its dialog: the address (typed once), the token made in that app, Save (checked first),
 // Remove. Their steps then show under "Your apps" in "Add a step".
 import { computed, ref } from 'vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
@@ -10,7 +10,7 @@ import ShapeLoader from '@beedywool/kit/components/ShapeLoader.vue';
 import IconChip from './IconChip.vue';
 import { toast } from '@beedywool/kit/lib/ui';
 import { confirmDelete } from '@beedywool/kit/lib/confirm';
-import { APPS, cleanUrl, defaultUrl, type AppDef } from '@/lib/appLinks';
+import { APPS, cleanUrl, type AppDef } from '@/lib/appLinks';
 import { appGet, links, putLink, removeLink } from '@/lib/appStore';
 
 const open = ref(false);
@@ -24,7 +24,7 @@ const connected = (id: string) => !!links[id];
 
 function start(a: AppDef) {
     app.value = a;
-    url.value = links[a.id]?.url ?? defaultUrl(a.id);
+    url.value = links[a.id]?.url ?? '';
     token.value = links[a.id]?.token ?? '';
     problem.value = '';
     open.value = true;

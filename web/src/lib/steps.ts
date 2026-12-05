@@ -295,7 +295,14 @@ export const STEP_ENTRIES: StepEntry[] = [
     // Apps
     { key: 'open_app', type: 'open_app', cat: 'apps', label: 'Open an app', icon: 'apps' },
     { key: 'shortcut', type: 'shortcut', cat: 'apps', label: 'App shortcut', icon: 'shortcut' },
-    { key: 'pwa', type: 'pwa', cat: 'apps', label: 'Your web apps', icon: 'pwa', words: 'lock frames lights press' },
+    {
+        key: 'pwa',
+        type: 'pwa',
+        cat: 'apps',
+        label: 'Your web apps',
+        icon: 'pwa',
+        words: 'website web app page link pwa',
+    },
     { key: 'tasker', type: 'tasker', cat: 'apps', label: 'Tasker task', icon: 'tasker' },
     { key: 'macrodroid', type: 'macrodroid', cat: 'apps', label: 'MacroDroid macro', icon: 'macro' },
     { key: 'shield_on', type: 'shield', cat: 'apps', label: 'Shield on', icon: 'shieldOn', preset: { mode: 'on' } },
@@ -365,7 +372,7 @@ export function stepDefaults(type: StepType): Partial<Step> {
         case 'shortcut':
             return { shortcut: '', label: '' };
         case 'pwa':
-            return { app: 'lock', path: '' };
+            return { app: '', path: '' };
         case 'tasker':
             return { name: '' };
         case 'macrodroid':
@@ -624,7 +631,9 @@ export function stepSentence(s: Step, ctx: SentenceContext = {}): string {
         case 'shortcut':
             return s.label ? `Open ${s.label}` : 'Open an app shortcut';
         case 'pwa': {
-            const name = ctx.pwaName?.(s.app ?? '') ?? s.app ?? 'a web app';
+            // The web app's name now, else the one it had when chosen, else the address's host
+            const host = (s.url ?? '').replace(/^https?:\/\//, '').split(/[/?#]/)[0];
+            const name = ctx.pwaName?.(s.app ?? '') || s.label || host || 'a web app';
             return `Open ${name}${s.path ? ` at ${s.path}` : ''}`;
         }
         case 'tasker':
@@ -892,7 +901,7 @@ export function stepProblem(s: Step): string | null {
         case 'chore_done':
             return s.chore ? null : 'Choose a chore.';
         case 'pwa':
-            return s.app ? null : 'Choose an app.';
+            return /^https?:\/\/\S+$/i.test(s.url ?? '') ? null : 'Choose a web app or type its address.';
         case 'preset':
             return s.preset ? null : 'Choose a preset.';
         default:

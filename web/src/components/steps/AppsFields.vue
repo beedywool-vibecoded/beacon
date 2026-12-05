@@ -8,21 +8,38 @@ import ShapeLoader from '@beedywool/kit/components/ShapeLoader.vue';
 import { toast } from '@beedywool/kit/lib/ui';
 import AppPicker from '../AppPicker.vue';
 import TextField from '../TextField.vue';
-import { PWAS, pwaLink } from '@/lib/pwas';
+import { OTHER, pwaLink } from '@/lib/pwas';
+import { webAppById, webApps } from '@/lib/appStore';
 import { BeaconNfc, type ShortcutApp } from '@/lib/nfc';
 import type { Step } from '@/lib/steps';
 
 const s = defineModel<Step>({ required: true });
 defineProps<{ advanced?: boolean }>();
 
-// Web apps: the step keeps the full link too, so the native side needs no list
-const pwaOptions = PWAS.map((p) => ({ value: p.id, label: p.name, hint: p.url || 'Type it below' }));
+// Web apps (Settings → Apps), then a typed address. The step keeps the full link and the name too,
+// so the native side needs no list and a removed web app's steps still work.
+const pwaOptions = computed(() => [
+    ...webApps.map((w) => ({ value: w.id, label: w.name, hint: w.url })),
+    { value: OTHER, label: 'Another address', hint: 'Type it below' },
+]);
 watch(
-    () => [s.value.app, s.value.path, s.value.type === 'pwa' && s.value.app === 'other' ? s.value.data : ''],
+    () => [s.value.app, s.value.path, s.value.type === 'pwa' && s.value.app === OTHER ? s.value.data : ''],
     () => {
-        if (s.value.type === 'pwa') s.value.url = pwaLink(s.value.app ?? '', s.value.path, s.value.data);
+        if (s.value.type !== 'pwa' || !s.value.app) return;
+        const w = s.value.app === OTHER ? null : webAppById(s.value.app);
+        // A web app removed since: the step keeps the link it had
+        if (s.value.app !== OTHER && !w) return;
+        s.value.url = pwaLink(w ? w.url : (s.value.data ?? ''), s.value.path);
+        if (w) s.value.label = w.name;
     },
     { immediate: true }
+);
+// Switched to a typed address: the old web app's name no longer fits (a Cadence step keeps its own)
+watch(
+    () => s.value.app,
+    (app) => {
+        if (s.value.type === 'pwa' && app === OTHER) s.value.label = '';
+    }
 );
 
 // Shortcuts: apps that make them, then the app's own chooser
@@ -68,9 +85,10 @@ async function make() {
             </button>
         </template>
         <template v-else-if="s.type === 'pwa'">
-            <M3Select v-model="s.app as string" :options="pwaOptions" label="App" />
+            <M3Select v-model="s.app as string" :options="pwaOptions" label="Web app" />
+            <p v-if="!webApps.length" class="muted small note">Add your web apps in Settings, Apps.</p>
             <TextField
-                v-if="s.app === 'other'"
+                v-if="s.app === OTHER"
                 v-model="s.data"
                 label="Address"
                 type="url"

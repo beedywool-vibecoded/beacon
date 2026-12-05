@@ -1,13 +1,16 @@
 // The app connections of Settings → Apps, kept in Preferences (`beacon.apps`), and what they give:
 // one "Your apps" preset source per connected app, and Lights' scenes for the light step's editor.
 // Lists are asked from the apps with the token when "Add a step" opens (CORS: the apps answer token
-// requests from any origin); the steps themselves run natively, without the WebView.
+// requests from any origin); the steps themselves run natively, without the WebView. Also the
+// person's web apps (lib/pwas.ts).
 import { reactive } from 'vue';
 import { Preferences } from '@capacitor/preferences';
 import { APPS, APPS_KEY, appDef, relinkSteps, type AppLink } from './appLinks';
 import { appPresets, type LightsScene } from './appPresets';
 import { registerPresetSource, registerSceneSource, unregisterPresetSource } from './presets';
+import { pwaLink, readWebApps, WEBAPPS_KEY, type WebApp } from './pwas';
 import { putAutomation, store } from './store';
+import type { Step } from './steps';
 
 export const links = reactive<Record<string, AppLink>>({});
 
@@ -104,4 +107,69 @@ export async function restoreLinks(saved: Record<string, AppLink> | undefined) {
         register(a.id);
     }
     await saveLinks();
+}
+
+// --- Your web apps (Settings → Apps): name and address, for the step "Your web apps"
+
+export const webApps = reactive<WebApp[]>([]);
+
+export async function loadWebApps() {
+    const { value } = await Preferences.get({ key: WEBAPPS_KEY });
+    let saved: unknown = [];
+    try {
+        saved = value ? JSON.parse(value) : [];
+    } catch {
+        // a broken value: none
+    }
+    webApps.splice(0, webApps.length, ...readWebApps(saved));
+}
+
+const saveWebApps = () => Preferences.set({ key: WEBAPPS_KEY, value: JSON.stringify(webApps) });
+
+/**
+ * Adds or changes one; the steps that open it follow its new address. Returns how many automations
+ * changed.
+ */
+export async function putWebApp(w: WebApp) {
+    const i = webApps.findIndex((x) => x.id === w.id);
+    if (i < 0) webApps.push(w);
+    else webApps.splice(i, 1, w);
+    await saveWebApps();
+    for (const a of store.automations) {
+        if (relinkWebApp(a.turns, w)) await putAutomation(a);
+    }
+}
+
+/** Removes one: steps that open it keep their link (and the name it had) and still work. */
+export async function removeWebApp(id: string) {
+    const i = webApps.findIndex((x) => x.id === id);
+    if (i >= 0) webApps.splice(i, 1);
+    await saveWebApps();
+}
+
+/** The backup's web apps replace these. */
+export async function restoreWebApps(saved: WebApp[]) {
+    webApps.splice(0, webApps.length, ...readWebApps(saved));
+    await saveWebApps();
+}
+
+export const webAppById = (id: string) => webApps.find((w) => w.id === id);
+
+/** Steps opening this web app (nested ones too) get its name and new address. */
+function relinkWebApp(lists: Step[][], w: WebApp): number {
+    let n = 0;
+    const walk = (list: Step[] | undefined) => {
+        for (const s of list ?? []) {
+            if (s.type === 'pwa' && s.app === w.id) {
+                s.url = pwaLink(w.url, s.path);
+                s.label = w.name;
+                n++;
+            }
+            walk(s.steps);
+            walk(s.then);
+            walk(s.else);
+        }
+    };
+    lists.forEach(walk);
+    return n;
 }

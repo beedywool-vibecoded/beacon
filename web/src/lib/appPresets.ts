@@ -6,6 +6,7 @@
 // import it; `get` is the fetch, given by lib/appStore.ts.
 import type { IconName } from '@beedywool/kit/components/Icon.vue';
 import { appDef, appRequest, type AppLink } from './appLinks.ts';
+import { OTHER } from './pwas.ts';
 import { lookToStep, type Preset, type SceneLook } from './presets.ts';
 import { newStep, type Step, type StepType } from './steps.ts';
 
@@ -112,11 +113,12 @@ export interface CadencePlaylist {
     name: string;
 }
 
-/** A page of Cadence to open: its app entry when the address is the usual one, else that address. */
+/** A page of Cadence to open, at the connection's address. */
 export function cadenceOpen(link: AppLink, path: string, label: string, icon: IconName): Step {
-    const usual = link.url === 'https://cadence.example.com';
     return s('pwa', {
-        app: usual ? 'cadence' : 'other',
+        app: OTHER,
+        data: link.url,
+        label: 'Cadence',
         path,
         url: link.url + path,
         from: { app: 'cadence', label, icon },

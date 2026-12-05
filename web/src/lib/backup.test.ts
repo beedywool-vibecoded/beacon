@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { backupName, makeBackup, parseBackup } from './backup.ts';
+import { pwaLink } from './pwas.ts';
 import { ago, mergeScans } from './library.ts';
 import { migrateAutomation } from './actions.ts';
 
@@ -78,4 +79,21 @@ test('a 0.1 backup (version 1, actions) comes back as steps', () => {
     assert.equal(b.automations[0]!.turns[0]![0]!.type, 'panel');
     assert.equal(b.automations[0]!.turns[0]![1]!.level, 30);
     assert.deepEqual(b.chores, []);
+});
+
+test('web apps go in the backup, broken ones are dropped', () => {
+    const webApps = [{ id: 'w1', name: 'Photos', url: 'https://photos.test' }];
+    const b = makeBackup([], [], [], new Date(), {}, webApps);
+    assert.deepEqual(parseBackup(JSON.stringify(b)).webApps, webApps);
+    assert.deepEqual(parseBackup('{"app":"beacon","version":2}').webApps, []);
+    assert.deepEqual(
+        parseBackup('{"app":"beacon","version":2,"webApps":[{"id":"w","name":"","url":"u"},5]}').webApps,
+        []
+    );
+});
+
+test('a web app link is its address plus the page', () => {
+    assert.equal(pwaLink('https://photos.test/', ''), 'https://photos.test');
+    assert.equal(pwaLink('https://photos.test', 'album/1'), 'https://photos.test/album/1');
+    assert.equal(pwaLink('https://photos.test', '/settings'), 'https://photos.test/settings');
 });

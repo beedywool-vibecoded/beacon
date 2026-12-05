@@ -23,7 +23,7 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 | `web/src/components/steps/`                               | The automation editor: step rows (sentences), step dialogs, "Add a step" picker, conditions, turns                                                               |
 | `web/src/lib/steps.ts`, `gallery.ts`, `chores.ts`         | Step types, sentences and fields (a contract with `Steps.kt`); ready-made automations; chore schedules                                                           |
 | `web/src/lib/link.ts`, `components/LinkPicker.vue`        | What a tag does: the automation or chore written on it (`linkOf`), one `writeLink` for every write (library keeps `automation` / `chore`), the tag page's picker |
-| `web/src/lib/presets.ts`, `pwas.ts`                       | Extension points ("Your apps" presets, Lights scenes); the owner's web apps for "Open one of my apps"                                                            |
+| `web/src/lib/presets.ts`, `pwas.ts`                       | Extension points ("Your apps" presets, Lights scenes); the web apps the person adds (none ship)                                                                  |
 | `web/src/lib/appLinks.ts`, `appPresets.ts`, `appStore.ts` | The app connections (Settings → Apps: address + token), what each app offers as presets and gallery entries, their storage and preset sources                    |
 | `web/src/components/`                                     | Beacon's pieces: the "hold a tag" dialog, record and action editors, pickers, dialogs                                                                            |
 | `web/src/lib/records.ts`, `actions.ts`                    | What can be written and what automations do: the shapes shared with the native side (a contract)                                                                 |
@@ -76,7 +76,7 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   editing them needs no new write. **A tag run is silent**: nothing is shown unless the automation's
   own Show steps say something; a failed step leaves one notification ("A step failed. Tap to see
   which.", it opens that automation's run log), never a toast.
-- **Your apps**: Settings → Apps keeps one connection per app (address from `pwas.ts`, a token made
+- **Your apps**: Settings → Apps keeps one connection per app (address typed once, a token made
   in that app: Lights, Stability, Cadence API tokens; Parcel's read token; Recur, Lock; VPS Admin's
   API token as "Servers"). Each connected app registers a preset source: "Add a step" asks it for
   its list (CORS, the WebView's fetch) and picking one adds a `preset` step holding its plain steps
@@ -123,6 +123,8 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 
 ## Never
 
+- Put the owner's web addresses (their apps' domains) in the repository: it is public. Addresses are
+  typed on the phone (Settings → Apps) and travel only in the backup file.
 - Drop `android:permission="android.permission.DISPATCH_NFC_MESSAGE"` from an activity with an NFC
   filter (`AutomationActivity`): since Android 17 (target 37) the NFC service hands a tag only to an
   activity guarded by it, and tags silently do nothing with Beacon closed. That also keeps adb out:

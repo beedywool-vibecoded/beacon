@@ -3,7 +3,6 @@
 // (`beacon.apps`), and in the backup file like the automations (whose web requests carry the same
 // tokens). No Vue or Capacitor here: node tests import it; lib/appStore.ts keeps them.
 import type { IconName } from '@beedywool/kit/components/Icon.vue';
-import { PWAS } from './pwas.ts';
 import type { Step } from './steps.ts';
 
 export const APPS_KEY = 'beacon.apps';
@@ -24,8 +23,6 @@ export interface AppDef {
     /** A GET that works with a good token: "Check" in the dialog */
     check: string;
 }
-
-const pwaUrl = (id: string) => PWAS.find((p) => p.id === id)?.url ?? '';
 
 export const APPS: AppDef[] = [
     {
@@ -87,7 +84,6 @@ export const APPS: AppDef[] = [
 ];
 
 export const appDef = (id: string) => APPS.find((a) => a.id === id);
-export const defaultUrl = (id: string) => pwaUrl(id);
 
 /** "https://lights.example.com/" → "https://lights.example.com"; null when it isn't a web address. */
 export function cleanUrl(raw: string): string | null {
