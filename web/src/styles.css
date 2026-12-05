@@ -1,0 +1,10 @@
+/* The app's own CSS, after the kit's (@beedywool/kit/styles.css, imported first in main.ts): the icon
+   font, whose subset is the app's (npm run icons). In src/assets, Vite gives it a hashed name: the
+   service worker never keeps an old subset without the icons added since. */
+@font-face {
+    font-family: 'Material Symbols Rounded';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('./assets/fonts/material-symbols-rounded.woff2') format('woff2');
+}

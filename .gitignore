@@ -1,0 +1,6 @@
+node_modules/
+web/dist/
+.env
+server/data/
+# Agents' screenshots of each feature, by version (CLAUDE.md, "Screenshots of every feature")
+screenshots/
