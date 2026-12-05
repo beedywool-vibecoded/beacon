@@ -118,7 +118,8 @@ class BeaconNfcPlugin : Plugin() {
         if (pending == null) return
         val flags = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
             NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V
-        a.enableReaderMode(activity, { tag -> onTag(tag) }, flags, null)
+        // Throws while the activity isn't resumed: handleOnResume turns it on then
+        runCatching { a.enableReaderMode(activity, { tag -> onTag(tag) }, flags, null) }
     }
 
     private fun stopReader() {

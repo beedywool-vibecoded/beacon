@@ -11,6 +11,8 @@ export const scanState = reactive({
     hint: '',
     /** Asking for the tag's password: the answer, or null when cancelled */
     asking: null as null | ((password: string | null) => void),
+    /** When this wait began: a close event left over from the previous wait's dialog must not cancel it */
+    since: 0,
 });
 
 const HOLD = 'Hold a tag to the back of your phone.';
@@ -36,6 +38,7 @@ const takesPassword = (op: ScanOp): op is Extract<ScanOp, { password?: string }>
 export async function holdTag(op: ScanOp, title: string, hint = HOLD): Promise<TagInfo | null> {
     scanState.title = title;
     scanState.hint = hint;
+    scanState.since = Date.now();
     scanState.open = true;
     try {
         for (;;) {

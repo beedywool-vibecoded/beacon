@@ -8,7 +8,9 @@ import { cancelScan, scanState } from '@/lib/scan';
 
 const open = computed({
     get: () => scanState.open && !scanState.asking,
-    set: (v) => !v && scanState.open && !scanState.asking && cancelScan(),
+    // The <dialog>'s close event is async: when one wait ends and the next starts at once, the old
+    // close arrives after the new wait opened and would cancel it (reader mode off, the tap missed)
+    set: (v) => !v && scanState.open && !scanState.asking && Date.now() - scanState.since > 400 && cancelScan(),
 });
 const asking = computed({
     get: () => Boolean(scanState.asking),
