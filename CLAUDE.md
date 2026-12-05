@@ -62,7 +62,8 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   (`BeaconNfc.installApk`, `REQUEST_INSTALL_PACKAGES`, FileProvider); the owner taps Install.
 - **Status bar**: Capacitor's SystemBars (default `insetsHandling: 'native'`) passes the insets to the
   WebView (WebView 140+ with `viewport-fit=cover`), so `env(safe-area-inset-top)` is real and the
-  kit (0.3.9+) keeps the wordmark, sticky bars and full-screen dialog bars under the status bar.
+  kit (0.3.9+) keeps the wordmark, sticky bars and full-screen dialog bars under the status bar; 0.3.11+
+  paints a `--surface` band over it so scrolled content never shows under the clock.
 
 ## Battery and size rules (Beacon and Shield)
 
