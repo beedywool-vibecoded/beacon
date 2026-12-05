@@ -105,6 +105,9 @@ export interface Step {
     type: StepType;
     // --- Common choices
     mode?: string;
+    /** Shield mode step: the mode's id (its name is kept in `label`) and on / off / switch */
+    modeId?: string;
+    state?: Toggle;
     level?: number;
     stream?: string;
     seconds?: number;
@@ -311,6 +314,7 @@ export const STEP_ENTRIES: StepEntry[] = [
     { key: 'shield_on', type: 'shield', cat: 'apps', label: 'Shield on', icon: 'shieldOn', preset: { mode: 'on' } },
     { key: 'shield_off', type: 'shield', cat: 'apps', label: 'Shield off', icon: 'shieldOn', preset: { mode: 'off' } },
     { key: 'shield_pause', type: 'shield', cat: 'apps', label: 'Pause Shield', icon: 'shieldPause', preset: { mode: 'pause', minutes: 5 } }, // prettier-ignore
+    { key: 'shield_mode', type: 'shield', cat: 'apps', label: 'Shield mode', icon: 'shieldMode', preset: { mode: 'mode' } }, // prettier-ignore
     // Web
     { key: 'open_url', type: 'open_url', cat: 'web', label: 'Open a link', icon: 'link', words: 'deep link url' },
     { key: 'http', type: 'http', cat: 'web', label: 'Web request', icon: 'http', words: 'http api webhook' },
@@ -643,10 +647,12 @@ export function stepSentence(s: Step, ctx: SentenceContext = {}): string {
             return s.name ? `Run the Tasker task ${quote(s.name)}` : 'Run a Tasker task';
         case 'macrodroid':
             return s.name ? `Run the MacroDroid macro ${quote(s.name)}` : 'Run a MacroDroid macro';
-        case 'shield':
-            return s.mode === 'pause'
-                ? `Pause Shield for ${duration((s.minutes ?? 5) * 60)}`
-                : `Turn Shield ${s.mode === 'off' ? 'off' : 'on'}`;
+        case 'shield': {
+            if (s.mode === 'pause') return `Pause Shield for ${duration((s.minutes ?? 5) * 60)}`;
+            if (s.mode !== 'mode') return `Turn Shield ${s.mode === 'off' ? 'off' : 'on'}`;
+            const m = s.label ? `the Shield mode ${quote(s.label)}` : 'a Shield mode';
+            return s.state === 'toggle' ? `Switch ${m} on or off` : `Turn ${m} ${s.state === 'off' ? 'off' : 'on'}`;
+        }
         case 'open_url':
             return s.url ? `Open ${shortUrl(s.url)}` : 'Open a link';
         case 'http':
@@ -882,6 +888,8 @@ export function stepProblem(s: Step): string | null {
             return s.address?.trim() ? null : 'Type an address.';
         case 'tasker':
             return s.name?.trim() ? null : 'Type the task’s name.';
+        case 'shield':
+            return s.mode !== 'mode' || s.modeId || s.label ? null : 'Choose a Shield mode.';
         case 'macrodroid':
             return s.action?.trim() ? null : 'Type the action MacroDroid waits for.';
         case 'volume':

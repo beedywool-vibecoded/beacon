@@ -1,6 +1,7 @@
 package casa.mignon.beacon
 
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.nfc.NfcAdapter
@@ -224,6 +225,37 @@ class BeaconNfcPlugin : Plugin() {
             context.packageManager.getPackageInfo(Shield.PACKAGE, 0); true
         } catch (e: android.content.pm.PackageManager.NameNotFoundException) { false }
         call.resolve(JSObject().put("installed", installed).put("linked", installed && has(Shield.PERMISSION)))
+    }
+
+    /**
+     * Shield's modes for the "Shield mode" step's picker (docs/shield-intent.md, LIST_MODES): an ordered
+     * broadcast Shield answers with a JSON array. `answered` false: Shield missing, older than 0.2.0,
+     * or Beacon not allowed (another signing key).
+     */
+    @PluginMethod
+    fun shieldModes(call: PluginCall) {
+        val installed = try {
+            context.packageManager.getPackageInfo(Shield.PACKAGE, 0); true
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) { false }
+        if (!installed) return call.resolve(JSObject().put("installed", false).put("answered", false).put("modes", JSArray()))
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val timeout = Runnable { if (done.compareAndSet(false, true)) call.resolve(JSObject().put("installed", true).put("answered", false).put("modes", JSArray())) }
+        context.sendOrderedBroadcast(
+            Shield.listModes(context.packageName), Shield.PERMISSION,
+            object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, r: Intent) {
+                    if (!done.compareAndSet(false, true)) return
+                    main.removeCallbacks(timeout)
+                    val ok = resultCode == android.app.Activity.RESULT_OK
+                    val modes = if (ok) runCatching { JSArray(resultData ?: "[]") }.getOrDefault(JSArray()) else JSArray()
+                    call.resolve(JSObject().put("installed", true).put("answered", ok).put("modes", modes))
+                }
+            },
+            main, android.app.Activity.RESULT_CANCELED, null, null,
+        )
+        // A stopped or slow Shield: the picker doesn't wait forever
+        main.postDelayed(timeout, 4000)
     }
 
     @PluginMethod

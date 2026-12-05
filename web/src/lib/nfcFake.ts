@@ -238,6 +238,16 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
     async shieldStatus() {
         return { installed: true, linked: true };
     }
+    async shieldModes() {
+        return {
+            installed: true,
+            answered: true,
+            modes: [
+                { id: 'm1work', name: 'Work', icon: 'work', on: false, active: false },
+                { id: 'm2sleep', name: 'Sleep', icon: 'sleep', on: true, active: true },
+            ],
+        };
+    }
     async pendingPath() {
         return { path: null };
     }

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // App steps: open an app, one of its shortcuts, one of the owner's web apps at a page, a Tasker
-// task, a MacroDroid macro, a Shield pause.
+// task, a MacroDroid macro, a Shield pause, one of Shield's modes.
 import { computed, onMounted, ref, watch } from 'vue';
 import M3Select from '@beedywool/kit/components/M3Select.vue';
 import NumField from '@beedywool/kit/components/NumField.vue';
 import ShapeLoader from '@beedywool/kit/components/ShapeLoader.vue';
 import { toast } from '@beedywool/kit/lib/ui';
 import AppPicker from '../AppPicker.vue';
+import ChoiceGroup from '../ChoiceGroup.vue';
 import TextField from '../TextField.vue';
 import { OTHER, pwaLink } from '@/lib/pwas';
 import { webAppById, webApps } from '@/lib/appStore';
-import { BeaconNfc, type ShortcutApp } from '@/lib/nfc';
-import type { Step } from '@/lib/steps';
+import { BeaconNfc, type ShieldMode, type ShortcutApp } from '@/lib/nfc';
+import { TOGGLE_CHOICES, type Step, type Toggle } from '@/lib/steps';
 
 const s = defineModel<Step>({ required: true });
 defineProps<{ advanced?: boolean }>();
@@ -41,6 +42,53 @@ watch(
         if (s.value.type === 'pwa' && app === OTHER) s.value.label = '';
     }
 );
+
+// Shield mode: Shield lists its modes (asked when this opens); the step keeps the id and the name
+// (a renamed or missing mode still reads well, and the name is the fallback Shield accepts)
+const modes = ref<ShieldMode[] | null>(null);
+const shieldAnswer = ref<{ installed: boolean; answered: boolean } | null>(null);
+onMounted(async () => {
+    if (s.value.type !== 'shield' || s.value.mode !== 'mode') return;
+    if (!s.value.state) s.value.state = 'on';
+    try {
+        const r = await BeaconNfc.shieldModes();
+        shieldAnswer.value = r;
+        modes.value = r.modes;
+    } catch {
+        shieldAnswer.value = { installed: true, answered: false };
+        modes.value = [];
+    }
+});
+const modeOptions = computed(() => {
+    const opts = (modes.value ?? []).map((m) => ({
+        value: m.id,
+        label: m.name,
+        hint: m.active ? 'On now' : undefined,
+    }));
+    // The step's mode, gone from Shield (deleted, or Shield not answering): still shown
+    if (s.value.modeId && !opts.some((o) => o.value === s.value.modeId))
+        opts.unshift({ value: s.value.modeId, label: s.value.label || 'Chosen mode', hint: undefined });
+    return opts;
+});
+const modeId = computed({
+    get: () => s.value.modeId ?? '',
+    set: (id: string) => {
+        s.value.modeId = id;
+        s.value.label = modes.value?.find((m) => m.id === id)?.name ?? s.value.label;
+    },
+});
+const modeState = computed({
+    get: () => s.value.state ?? 'on',
+    set: (v: string) => (s.value.state = v as Toggle),
+});
+const shieldNote = computed(() => {
+    const a = shieldAnswer.value;
+    if (!a || modes.value === null) return '';
+    if (!a.installed) return 'Shield is not installed.';
+    if (!a.answered) return 'Shield didn’t answer. Update Shield to 0.2 or newer, then open this again.';
+    if (!modes.value.length) return 'Make a mode in Shield first (Shield → Modes).';
+    return 'Off is refused while Shield’s strict mode is on.';
+});
 
 // Shortcuts: apps that make them, then the app's own chooser
 const makers = ref<ShortcutApp[] | null>(null);
@@ -105,6 +153,20 @@ async function make() {
         <template v-else-if="s.type === 'macrodroid'">
             <TextField v-model="s.name" label="Macro name (sent as macro)" placeholder="Night" />
             <p class="muted small note">In MacroDroid, start the macro with the trigger Intent received.</p>
+        </template>
+        <template v-else-if="s.type === 'shield' && s.mode === 'mode'">
+            <ShapeLoader v-if="modes === null" small />
+            <template v-else>
+                <M3Select
+                    v-if="modeOptions.length"
+                    v-model="modeId"
+                    :options="modeOptions"
+                    label="Mode"
+                    placeholder="Choose a mode"
+                />
+                <ChoiceGroup v-model="modeState" :options="TOGGLE_CHOICES" label="Turn" />
+            </template>
+            <p v-if="shieldNote" class="muted small note">{{ shieldNote }}</p>
         </template>
         <NumField
             v-else-if="s.type === 'shield'"

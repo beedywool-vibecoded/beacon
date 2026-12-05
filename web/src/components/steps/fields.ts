@@ -9,7 +9,7 @@ export function hasFields(s: Step): boolean {
     if (NO_FIELDS.includes(s.type)) return false;
     if (s.type === 'media' || s.type === 'panel') return false;
     if (s.type === 'lights' && (s.mode === 'on' || s.mode === 'off')) return false;
-    if (s.type === 'shield' && s.mode !== 'pause') return false;
+    if (s.type === 'shield' && s.mode !== 'pause' && s.mode !== 'mode') return false;
     return true;
 }
 

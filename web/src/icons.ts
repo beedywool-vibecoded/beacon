@@ -80,6 +80,7 @@ export const ICONS = {
     pwa: 'install_mobile',
     shieldOn: 'shield',
     shieldPause: 'pause_circle',
+    shieldMode: 'shield_toggle',
     http: 'http',
     intentBuild: 'integration_instructions',
     toast: 'feedback',

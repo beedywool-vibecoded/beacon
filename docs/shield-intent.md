@@ -1,6 +1,7 @@
 # The Shield contract
 
-Beacon's automation step **Shield: turn on / turn off / pause** asks the sibling app Shield
+Beacon's automation steps **Shield on / Shield off / Pause Shield** and **Shield mode** (one of Shield's
+modes on, off or switched, since Beacon 0.4.3) ask the sibling app Shield
 (`casa.mignon.shield`, built later) to switch itself on or off. This page is the whole contract: Shield
 implements its side from it, and neither app changes it without changing the other.
 
@@ -84,6 +85,10 @@ one of `focus`, `work`, `sleep`, `school`, `book`, `sport`, `family`, `drive` (M
 `center_focus_strong`, `work`, `bedtime`, `school`, `menu_book`, `fitness_center`, `family_restroom`,
 `directions_car`). It is the same receiver, asked only when Beacon asks (a picker opening): no
 provider, nothing running or kept between calls.
+
+Beacon asks LIST_MODES when the Shield mode step's editor opens (`BeaconNfc.shieldModes`, 4 s at
+most) and keeps the mode's `id` and name on the step; the run sends MODE with the id (the name when
+there is none).
 
 Beacon's code: `Shield` in `android/app/src/main/java/casa/mignon/beacon/automation/Shield.kt`.
 Before sending, Beacon checks Shield is installed (`<queries><package android:name="casa.mignon.shield"/>`)

@@ -88,7 +88,8 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
             "pwa", "open_url" -> openUrl(t(step.str("url")), step.str("package"))
             "tasker" -> tasker(t(step.str("name")))
             "macrodroid" -> macrodroid(step.str("action", "casa.mignon.beacon.MACRO"), t(step.str("name")))
-            "shield" -> shield(step.str("mode", "on"), step.int("minutes", 5))
+            "shield" -> if (step.str("mode") == "mode") shieldMode(step.str("modeId").ifEmpty { step.str("label") }, step.str("state", "on"), step.str("label"))
+            else shield(step.str("mode", "on"), step.int("minutes", 5))
             "http" -> http(step, ctx)
             "intent" -> intent(step, t)
             "notify" -> notify(step, t)
@@ -401,6 +402,15 @@ class AndroidEffects(private val c: Context, private val foreground: Boolean) : 
         }
         c.sendBroadcast(i, Shield.PERMISSION)
         return Outcome(true, if (mode == "pause") "Paused $minutes min" else null)
+    }
+
+    /** One of Shield's modes on, off or flipped (Shield says itself if strict mode refuses, or the mode is gone) */
+    private fun shieldMode(mode: String, state: String, name: String): Outcome {
+        if (!installed(Shield.PACKAGE)) return Outcome.fail("Shield is not installed")
+        if (mode.isBlank()) return Outcome.fail("No Shield mode chosen")
+        c.sendBroadcast(Shield.mode(mode, state, c.packageName), Shield.PERMISSION)
+        val what = when (state) { "off" -> "off"; "toggle" -> "switched"; else -> "on" }
+        return Outcome(true, "${name.ifEmpty { mode }} $what")
     }
 
     // --- Web ---------------------------------------------------------------------------------

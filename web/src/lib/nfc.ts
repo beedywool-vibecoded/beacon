@@ -112,6 +112,17 @@ export interface BleDevice {
     rssi: number;
 }
 
+/** One of Shield's modes (docs/shield-intent.md, LIST_MODES) */
+export interface ShieldMode {
+    id: string;
+    name: string;
+    icon: string;
+    /** Its switch */
+    on: boolean;
+    /** Blocking now (switch or schedule) */
+    active: boolean;
+}
+
 export interface ShortcutApp {
     /** package/class of the app's shortcut maker */
     component: string;
@@ -151,6 +162,8 @@ export interface BeaconNfcPlugin {
     makeShortcut(o: { component: string }): Promise<{ shortcut: string | null; label: string }>;
     /** Shield, the sibling app: installed, and Beacon allowed to switch it (same signing key) */
     shieldStatus(): Promise<{ installed: boolean; linked: boolean }>;
+    /** Shield's modes; `answered` false: Shield missing, older than 0.2.0, or not linked */
+    shieldModes(): Promise<{ installed: boolean; answered: boolean; modes: ShieldMode[] }>;
     /** The page a notification opened Beacon at ("/chores"), once; null otherwise */
     pendingPath(): Promise<{ path: string | null }>;
     /** Saves a text file where the person chooses (system file picker) */

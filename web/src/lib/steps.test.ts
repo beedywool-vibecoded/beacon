@@ -42,6 +42,12 @@ test('steps read like sentences', () => {
     assert.equal(stepSentence({ ...newStep('alarm'), hour: 7, minute: 5 }), 'Set an alarm for 07:05');
     assert.equal(stepSentence({ ...newStep('set_var'), name: 'n', op: 'add', value: '2' }), 'Add 2 to n');
     assert.equal(stepSentence({ ...newStep('shield'), mode: 'pause', minutes: 5 }), 'Pause Shield for 5 minutes');
+    const m = { ...newStep('shield'), mode: 'mode', modeId: 'm1', label: 'Work' };
+    assert.equal(stepSentence(m), 'Turn the Shield mode ‘Work’ on');
+    assert.equal(stepSentence({ ...m, state: 'off' }), 'Turn the Shield mode ‘Work’ off');
+    assert.equal(stepSentence({ ...m, state: 'toggle' }), 'Switch the Shield mode ‘Work’ on or off');
+    assert.equal(stepProblem({ ...newStep('shield'), mode: 'mode' }), 'Choose a Shield mode.');
+    assert.equal(stepProblem(m), null);
     assert.equal(
         stepSentence({ ...newStep('lights'), mode: 'color', color: '#fe2222', level: 50 }),
         'Lights: red, 50\u00a0%'
