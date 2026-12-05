@@ -1,5 +1,9 @@
 # Audit 0.2.0: the new pages and dialogs against the kit's rules
 
+> **Printing was removed in 0.2.1** (the owner's decision): the Print steps, their dialog and
+> Settings → Printer described below no longer exist, and Settings moved into tabs. See
+> [audit-0.2.1.md](audit-0.2.1.md).
+
 Checked against the kit's `docs/design.md` (§2 to §17), the kit's and the app template's CLAUDE.md,
 and the owner's standing rules: grandpa-simple, one `.linked` list for rows that belong together, no
 holes or stretched cards, small dialogs floating and big ones full screen, nothing pops, spacing from

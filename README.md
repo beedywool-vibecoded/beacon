@@ -6,13 +6,13 @@ An Android app for NFC tags.
 - **Read** a tag: its type, ID, memory, what's written on it, and whether it's locked.
 - **Automations**: a tag runs a list of steps that read like sentences: phone settings, media, lights
   (an ELK-BLEDOM strip over Bluetooth), apps and links, web requests, Tasker and MacroDroid, popups and
-  notifications, printing a page to the Dell printer, Shield. Waits, repeats, conditions (time, days,
+  notifications, Shield. Waits, repeats, conditions (time, days,
   Wi-Fi, battery…), turns (each tap does the next list) and remembered values. Start from a ready-made
   one. They work even when Beacon is closed.
 - **Chores**: tap a chore's tag when it's done; Beacon reminds you when it's due again.
 - **Manage** a named list of your tags. You can copy, erase, set a password, or make a tag read-only.
 
-Everything stays on the phone. There is no account and no server. **Settings → General → Backup**
+Everything stays on the phone. There is no account and no server. **Settings → Data → Backup**
 exports your tags and automations to one file and imports them back.
 
 Beacon is a Capacitor app. The UI is Vue 3 on the shared kit (`@beedywool/kit`), and the NFC work
@@ -30,7 +30,7 @@ download the APK.
 
 After installing:
 
-- **NFC** must be on. Settings → General → Phone access opens the right screen.
+- **NFC** must be on. Settings → Access opens the right screen.
 - **Do Not Disturb** and silent-mode automations need notification policy access. Tap Allow in
   Settings or on Automations.
 - Wi-Fi and Bluetooth can't be switched by an app. Those automations open the Wi-Fi panel or the
@@ -65,7 +65,7 @@ the console with `window.beaconFake`.
 
 Debug builds are `casa.mignon.beacon.debug` and install next to the release app. They also accept the
 tag's payload as an extra. Get the automation's (or chore's) `id` and `key` from a backup file
-(Settings → General → Backup → Export). Then run:
+(Settings → Data → Backup → Export). Then run:
 
 ```sh
 adb shell am start -n casa.mignon.beacon.debug/casa.mignon.beacon.AutomationActivity \

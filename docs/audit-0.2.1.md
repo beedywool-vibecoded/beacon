@@ -1,0 +1,62 @@
+# Audit 0.2.1: printing removed, Settings in tabs
+
+What changed since [audit-0.2.0.md](audit-0.2.0.md), checked the same way:
+`tools/screenshots-automations.mjs` against the built app with the fake bridge (360 px, 1200 px,
+dark) into `screenshots/0.2.1/web/`. It reads every spacing value below from computed styles into
+`spacing.json`. Since 0.2.1 it also reads the settings columns (`.cols`, `.col`) and the kit's
+setting rows.
+
+## Printing removed
+
+The owner's decision: Beacon doesn't print any more, and nothing replaces it.
+
+| What                     | Result                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Native                   | The HBPL encoder (a port of the GPL foo2hbpl1), page and file rendering, raw 9100 sending and stored jobs are deleted (`print/`), with their 16 JVM tests and the zxing dependency (only the printed QR codes used it).                                                                                                                                                                                                                    |
+| Web                      | The Print category of Add a step, its four entries, the Print step dialog, Settings → Printer, the print-only icons (pdf, page, qr, checklist, printer, file pick) and the bridge's `encodeFile` / `dropJob` are gone. `beacon.printer` is removed on load.                                                                                                                                                                                |
+| Steps saved by 0.2.0     | **Skipped by the engine**, never a failure, even when errors stop the run. The run log says "This step isn't available anymore" (`Steps.REMOVED`, JVM test). **The editor** shows the row as "This step isn't available anymore" with a crossed-circle icon. Tapping it opens a small dialog with one line and Remove (`isGone`, web test).                                                                                                |
+| Local network permission | Kept, worded for what still needs it: web requests to devices at home. "Devices on your network: for web requests to devices at home." A web request asks for it only when its address is on the home network (192.168.x.x, 10.x.x.x, 172.16–31.x.x, 169.254.x.x, `.local`, `.lan`, `.home.arpa`, fd/fc/fe80 IPv6). Natively, without the permission, the step fails with "Needs access to devices on your network" instead of timing out. |
+| Docs                     | CLAUDE.md, README and this audit. The 0.2.0 audit's print rows describe 0.2.0 only.                                                                                                                                                                                                                                                                                                                                                        |
+
+| Shot                   | Measured (computed styles, px)                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editor-gone-step-360` | dialog full screen: top bar gap 8, content 16 16 24, content's form gap 16<br>linked list corners 20 20 6 6 / 6 6 20 20 gap 2<br>margins: div.sec-label margin 2 0 -4 0 [kit] |
+| `step-gone-360`        | dialog floating, 324 wide, radius 28: padding 20 0, body 0 24 8, body gap 16, header gap 12, footer gap 8                                                                     |
+
+## Settings in tabs
+
+The kit's `SettingsPage` with `tabs` and `remember` (the page's own address reopens the last tab on
+this device). There's no sign-in, so there's no Account and no Admin tab.
+
+| Tab           | What                                                                                                                                                                                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| General (kit) | Appearance, About (last). There's no App card: a native shell isn't installed from the browser. Nothing of Beacon's sits here: nothing it has is general.                                                                                                            |
+| Access (key)  | Card **Beacon**: NFC, notifications, alarms on time, install updates (new: Android's "Install unknown apps", for the update in About). Card **For some steps**: Do Not Disturb, system settings, nearby devices, location, devices on your network, calls, messages. |
+| Devices       | **Light strip** (pick, change, forget, read-only scan). **Shield**: installed, and whether Beacon may switch it (new native `shieldStatus`: the package and the signature permission).                                                                               |
+| Data          | **Backup** (export, import), **Run log** (how many kept, Clear), **Remembered values** (Forget all).                                                                                                                                                                 |
+
+A Chores tab was proposed but left out: chores have no setting of their own.
+
+| Rule                                    | Result | What                                                                                                                                       |
+| --------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kit order: General first, About last    | Pass   | The kit's own layout; Beacon's tabs follow General.                                                                                        |
+| Phone tabs: icon over a short label     | Pass   | 4 tabs at 360 px (General, Access, Devices, Data): every label fits without a `short`.                                                     |
+| Two columns, one under 900 px, no holes | Pass   | Each Beacon tab is `.cols` > `.col` (gap 16) like the kit's tabs. Cards keep their own height in their column. Nothing spans both columns. |
+| Kit setting rows                        | Pass   | The kit's `settingRows.css` loaded scoped (14 0, gap 16, a 1 px line between, none under the head).                                        |
+| §14 writing                             | Pass   | One line of why per row ("To install a new Beacon from About.", "For web requests to devices at home.").                                   |
+
+| Shot                       | Measured (computed styles, px)                                                                                                                                                                                                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings-general-360`     | main column padding 16 16 96<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16, 12<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]           |
+| `settings-access-360`      | main column padding 16 16 96<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]               |
+| `settings-devices-360`     | main column padding 16 16 96<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]                                     |
+| `settings-data-360`        | main column padding 16 16 96<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>3 cards, padding 20 22, card head gap 12, 12 below<br>acts gap 8<br>margins: div.card-head margin 0 0 12 0 [kit] |
+| `settings-general-1200`    | main column padding 24 32 48<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16, 12<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]           |
+| `settings-access-1200`     | main column padding 24 32 48<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]               |
+| `settings-devices-1200`    | main column padding 24 32 48<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]                                     |
+| `settings-data-1200`       | main column padding 24 32 48<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>3 cards, padding 20 22, card head gap 12, 12 below<br>acts gap 8<br>margins: div.card-head margin 0 0 12 0 [kit] |
+| `settings-access-dark-360` | main column padding 16 16 96<br>`.page` gap 16<br>`.cols` gap 16 (stacked under 900 px: 16), `.col` gap 16<br>setting rows: padding 4 0 14, gap 16; padding 14 0, gap 16 (the first under a card head: 4 0 14, the kit's)<br>2 cards, padding 20 22, card head gap 12, 12 below<br>margins: div.card-head margin 0 0 12 0 [kit]               |
+| `light-scan-360`           | dialog floating, 324 wide, radius 28: padding 20 0, body 0 24 8, body gap 16, header gap 12, footer gap 8<br>linked list corners 20 20 6 6 / 6 6 20 20 gap 2                                                                                                                                                                                  |
+
+Shots: `screenshots/0.2.1/web/32-settings-general-360.png` to `43-settings-data-dark-360.png`
+(every tab at 360, 1200 and dark), `17-editor-gone-step-360.png`, `18-step-gone-360.png`.

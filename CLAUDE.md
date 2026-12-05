@@ -27,12 +27,12 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
 | `web/src/lib/records.ts`, `actions.ts`                | What can be written and what automations do: the shapes shared with the native side (a contract)                                                       |
 | `web/src/lib/nfc.ts`                                  | The bridge's TypeScript interface (`registerPlugin('BeaconNfc')`)                                                                                      |
 | `web/src/lib/nfcFake.ts`                              | The browser's stand-in for the plugin (dev and screenshots), driven by `window.beaconFake`                                                             |
-| `web/src/lib/store.ts`, `library.ts`, `backup.ts`     | Data in Capacitor Preferences; the backup file (Settings → General → Backup)                                                                           |
+| `web/src/lib/store.ts`, `library.ts`, `backup.ts`     | Data in Capacitor Preferences; the backup file (Settings → Data → Backup)                                                                              |
 | `web/capacitor.config.ts`                             | `appId: 'casa.mignon.beacon'`, `webDir: 'dist'`, `android.path: '../android'`                                                                          |
 | `android/app/src/main/java/casa/mignon/beacon/`       | `MainActivity` (WebView), `BeaconNfcPlugin` (the bridge), `AutomationActivity` (tags, UI closed), `Store`                                              |
 | `…/beacon/nfc/`                                       | `Ndef`, `Records`, `Wsc`, `Ntag`: pure Kotlin (JVM tests); `TagOps`: android.nfc on the reader thread                                                  |
 | `…/beacon/automation/`                                | `Steps`/`Engine`/`Conditions`/`Template` (pure, JVM tests), `Runner` (threads, long waits, run log), `AndroidEffects` (each step on Android), `Shield` |
-| `…/beacon/chores/`, `lights/`, `print/`, `ui/`        | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; HBPL driver + jobs; native popups, notifications, palette, icons                 |
+| `…/beacon/chores/`, `lights/`, `ui/`                  | Chore schedule + alarm + notifications; ELK-BLEDOM frames + BLE send; native popups, notifications, palette, icons                                     |
 | `android/app/src/test/`                               | JVM unit tests: NDEF bytes, records, Wi-Fi, NTAG pages and passwords, automation parsing                                                               |
 | `android/app/build.gradle`                            | Version from `web/package.json`, release signing from `BEACONSHIELD_*` properties, R8 + resource shrink                                                |
 | `tools/build-app-icons.mjs`, `screenshots.mjs`        | Favicon and adaptive icon (shape at 55 % of the canvas, like the PWAs'); screenshots with the fake bridge                                              |
@@ -51,9 +51,13 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   with the tag read back. A wrong tag (`uid`/`notUid`) or a tag pulled away early keeps the wait
   going and sends a `scanNote` event (the dialog's line). A write to a password-protected tag rejects
   with `auth`; the dialog asks for the password and the op is sent again with it.
+- **Settings** (the kit's `SettingsPage`, `auth: false`, `remember`): General is the kit's alone
+  (Appearance, About); Beacon's tabs are **Access** (NFC, notifications, alarms, install updates;
+  then what some steps need), **Devices** (light strip, Shield) and **Data** (backup, run log,
+  remembered values), each two columns of cards (one under 900 px).
 - **Data**: Capacitor Preferences = SharedPreferences `CapacitorStorage`, keys as given, **one writer
-  per key**. The web side writes `beacon.tags`, `beacon.automations`, `beacon.chores`, `beacon.light`,
-  `beacon.printer` and the theme; the native side writes `beacon.scans` (merged into the library),
+  per key**. The web side writes `beacon.tags`, `beacon.automations`, `beacon.chores`, `beacon.light`
+  and the theme; the native side writes `beacon.scans` (merged into the library),
   `beacon.runs` (the last 50 runs), `beacon.vars` (remembered values), `beacon.turns` and
   `beacon.choreDone` (the web side asks native to append: `choreDone`; it only ever removes runs and
   values, on Clear and Forget all). Suspended runs live in a
@@ -99,7 +103,7 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   otherwise.
 - **Lean APK**: release builds use R8 (`minifyEnabled`) and `shrinkResources`; the icon is vector only
   (no PNG mipmaps, minSdk 26); only the Capacitor plugins used (`@capacitor/app` for Back and resume,
-  `@capacitor/preferences`). Add a plugin only when a feature needs it. The release APK is about 1.2 MB (0.2.0: the icon font and QR codes).
+  `@capacitor/preferences`). Add a plugin only when a feature needs it. The release APK is about 1.2 MB (the icon font for native popups).
 - No service worker inside Capacitor (`pwa: false`): the web files ship in the APK.
 
 ## Never
@@ -139,8 +143,10 @@ needs more than 4.5 GB and has no NFC: test NFC on a real phone.
 Debug builds (`applicationIdSuffix ".debug"`, `src/debug/AndroidManifest.xml` drops Shield's
 signature permission) install next to the owner's release app and accept `TEST_PAYLOAD` / `TEST_CHORE`
 extras (README). Uninstall the debug app when done: its NDEF filter competes with the release app's.
-Printing while developing: never to the real printer; listen on the phone (`toybox nc -l -p 9101`),
-send the step there, pull the bytes and check them with `hbpldecode`.
+**No printing**: 0.2.0 had Print steps (a GPL port of foo2hbpl1); the owner removed printing in
+0.2.1. A stored print step is shown as "This step isn't available anymore" (Remove) and skipped by
+the engine with that line in the run log (`Steps.REMOVED`, `isGone` in `steps.ts`). Don't bring it
+back.
 
 ## Lists
 
