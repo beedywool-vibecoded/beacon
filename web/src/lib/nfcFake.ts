@@ -100,6 +100,7 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
                 exactAlarm: false,
                 installApps: false,
                 fullScreen: false,
+                overlay: false,
             },
             tap,
         };
@@ -218,6 +219,7 @@ export class FakeNfc extends WebPlugin implements BeaconNfcPlugin {
     }
     async syncChores() {}
     async syncAlarms() {}
+    async openAlarm() {}
     async pickRingtone() {
         return { uri: 'content://media/internal/audio/media/12', name: 'Morning bells' };
     }

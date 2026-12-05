@@ -42,8 +42,7 @@ import casa.mignon.beacon.ui.KitFont
 import casa.mignon.beacon.ui.KitShape
 import casa.mignon.beacon.ui.MorphShapeView
 import casa.mignon.beacon.ui.Palette
-import java.text.DateFormat
-import java.util.Date
+import java.time.ZoneId
 
 /**
  * The ringing alarm, full screen over the lock screen (it turns the screen on), in Shield's block
@@ -100,7 +99,10 @@ class AlarmActivity : ComponentActivity() {
         build()
         // Back does nothing: only the tag (or the code, or Stop after 10 minutes) ends it
         onBackPressedDispatcher.addCallback(this) {}
-        if (Alarms.state(this).ringing == null) finish()
+        if (Alarms.state(this).ringing == null) return finish()
+        // Opened by the fallback notification (Android refused the service from the background): an
+        // activity in front may start it, and the alarm's own sound takes over from the channel's
+        AlarmService.ensure(this)
     }
 
     @Suppress("DEPRECATION")
@@ -195,7 +197,7 @@ class AlarmActivity : ComponentActivity() {
         val r = ringing() ?: return finish()
         if (alarm?.id != r.id) alarm = Alarms.find(this, r.id)
         val a = alarm
-        clock.text = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
+        clock.text = AlarmPlan.clock(System.currentTimeMillis(), ZoneId.systemDefault())
         name.text = a?.name.orEmpty()
         name.visibility = if (a?.name.isNullOrEmpty()) View.GONE else View.VISIBLE
         scan.text = AlarmService.scanLine(a)
@@ -218,7 +220,7 @@ class AlarmActivity : ComponentActivity() {
         val r = ringing() ?: return finish()
         if (!AlarmPlan.canSnooze(r)) return
         AlarmService.snooze(this)
-        val until = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + AlarmPlan.SNOOZE_MS))
+        val until = AlarmPlan.clock(System.currentTimeMillis() + AlarmPlan.SNOOZE_MS, ZoneId.systemDefault())
         android.widget.Toast.makeText(this, "Snoozed until $until.", android.widget.Toast.LENGTH_SHORT).show()
         finish()
     }
@@ -393,6 +395,7 @@ class AlarmActivity : ComponentActivity() {
         super.onResume()
         AlarmService.onChange = { if (ringing() == null) finish() else refresh() }
         if (ringing() == null) return finish()
+        AlarmService.ensure(this)
         refresh()
         main.removeCallbacks(tick)
         main.postDelayed(tick, 1000)

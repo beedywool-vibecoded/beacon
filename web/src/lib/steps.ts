@@ -201,7 +201,8 @@ export type Need =
     | 'sendSms'
     | 'light'
     | 'exactAlarm'
-    | 'fullScreen';
+    | 'fullScreen'
+    | 'overlay';
 
 /** One tile of "Add a step": a kind of step, maybe with some fields set already. */
 export interface StepEntry {
@@ -1000,6 +1001,7 @@ export const NEED_TEXT: Record<Need, { label: string; hint: string; icon: IconNa
     sendSms: { label: 'Text messages', hint: 'To send without asking.', icon: 'sms' },
     exactAlarm: { label: 'Alarms on time', hint: 'Alarms, long waits and chores to the minute.', icon: 'alarm' },
     fullScreen: { label: 'Alarm screen', hint: 'Shows a ringing alarm over the lock screen.', icon: 'alarm' },
+    overlay: { label: 'Show over other apps', hint: 'To fill the screen while you use the phone.', icon: 'alarm' },
 };
 
 /** Variable names a list of steps sets (for the hints under text fields). */

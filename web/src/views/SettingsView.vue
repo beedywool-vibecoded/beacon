@@ -52,6 +52,7 @@ const CORE: AccessRow[] = [
     { name: 'notifications', ...NEED_TEXT.notifications },
     { name: 'exactAlarm', ...NEED_TEXT.exactAlarm },
     { name: 'fullScreen', ...NEED_TEXT.fullScreen },
+    { name: 'overlay', ...NEED_TEXT.overlay },
     { name: 'installApps', label: 'Install updates', hint: 'To install a new Beacon from About.', icon: 'download' },
 ];
 // …and what only some steps need

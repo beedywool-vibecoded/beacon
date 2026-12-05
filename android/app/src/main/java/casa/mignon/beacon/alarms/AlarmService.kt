@@ -35,8 +35,9 @@ import casa.mignon.beacon.ui.Notifier
  * alarm is stopped (its tag, the code, the Stop after 10 minutes) or snoozed. After an hour with
  * nobody there it goes quiet by itself.
  *
- * Foreground type: systemExempted (Android 14+: allowed to apps that may set exact alarms, for an
- * alarm that rings), mediaPlayback when "Alarms on time" isn't allowed or before Android 14.
+ * Foreground type: mediaPlayback (Android 17 mutes background alarm sound from a systemExempted
+ * service). Started from the alarm clock, which lets a background app start it when exact alarms are
+ * allowed; refused otherwise, the ringing notification rings on its own channel instead (fallback).
  */
 class AlarmService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -59,38 +60,13 @@ class AlarmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_RING -> start(intent)
             ACTION_SNOOZE -> snooze()
             ACTION_STOP -> finishRinging(timedOut = false)
-            // Restarted by Android after its process died: ring on if an alarm was ringing
-            else -> Alarms.state(this).ringing?.let { resume(it) } ?: stopSelf()
+            // RING (the alarm clock, or the ringing screen in front), or a restart by Android after its
+            // process died: ring what the state says rings, or go
+            else -> Alarms.state(this).ringing?.let { resume(it) } ?: quit()
         }
         return START_REDELIVER_INTENT
-    }
-
-    private fun start(intent: Intent) {
-        val id = intent.getStringExtra(EXTRA_ID).orEmpty()
-        val slot = intent.getLongExtra(EXTRA_SLOT, 0)
-        val fromSnooze = intent.getBooleanExtra(EXTRA_SNOOZE, false)
-        val now = System.currentTimeMillis()
-        val st = Alarms.state(this)
-        val current = st.ringing
-        // Already ringing for this one (the intent came again): go on
-        if (current != null && current.id == id && current.slot == slot) return resume(current)
-        val alarm = Alarms.find(this, id)
-        if (current != null || alarm == null) {
-            // Another alarm rings already, or this one is gone: this time counts as rung, nothing else
-            Alarms.update(this) { it.copy(rang = it.rang + (id to slot)) }
-            Alarms.sync(this)
-            if (current != null) foreground(current) else stopSelf()
-            return
-        }
-        val r = if (fromSnooze && st.snooze?.id == id) AlarmPlan.ringAgain(st.snooze, now, AlarmPlan.newCode())
-        else Ringing(id, slot, now, 0, snoozed = false, code = AlarmPlan.newCode())
-        Alarms.update(this) { it.copy(ringing = r, snooze = null, rang = it.rang + (id to slot)) }
-        // The next alarm (not this one again) is armed while this one rings
-        Alarms.sync(this)
-        resume(r)
     }
 
     private fun resume(r: Ringing) {
@@ -98,7 +74,9 @@ class AlarmService : Service() {
         foreground(r)
         if (ringing == null) {
             ringing = r
-            play(alarm)
+            takeOver(this)
+            // No sound could be played at all: the ringing channel's sound, over and over, instead
+            if (!play(alarm)) fallback(this, r)
             if (alarm?.vibrate != false) vibrate()
         } else ringing = r
         main.removeCallbacks(tick)
@@ -106,12 +84,21 @@ class AlarmService : Service() {
         changed()
     }
 
+    /** Asked to start with nothing ringing: a foreground service must still go foreground first */
+    private fun quit() {
+        runCatching { foreground(Ringing("", 0, System.currentTimeMillis(), 0, true, "")) }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     private fun foreground(r: Ringing) {
         val n = notification(r)
-        if (Build.VERSION.SDK_INT >= 34) {
-            val type = if (Alarms.canExact(this)) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            startForeground(NOTIFICATION_ID, n, type)
-        } else if (Build.VERSION.SDK_INT >= 29) {
+        // The fallback notification (its own channel's sound) gives way to this one, silent: the player
+        // rings. Not when the player itself failed (the fallback is then the sound).
+        if (player != null || ringing == null) getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        // mediaPlayback, not systemExempted: Android 17's audio hardening mutes the alarm's sound in the
+        // background unless a mediaPlayback service (or a visible activity) plays it
+        if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else {
             startForeground(NOTIFICATION_ID, n)
@@ -121,10 +108,7 @@ class AlarmService : Service() {
     private fun notification(r: Ringing): Notification {
         channel(this)
         val alarm = Alarms.find(this, r.id)
-        val screen = PendingIntent.getActivity(
-            this, 0, Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val screen = screenIntent(this)
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(Notifier.smallIcon(this, "alarm"))
             .setContentTitle(alarm?.name?.ifEmpty { null } ?: "Alarm")
@@ -143,7 +127,7 @@ class AlarmService : Service() {
         return b.build().apply { flags = flags or Notification.FLAG_NO_CLEAR }
     }
 
-    private fun play(alarm: Alarm?) {
+    private fun play(alarm: Alarm?): Boolean {
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         val am = getSystemService(AudioManager::class.java)
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).build().also { am.requestAudioFocus(it) }
@@ -165,11 +149,12 @@ class AlarmService : Service() {
                 p.prepare()
                 p.start()
                 player = p
-                return
+                return true
             } catch (e: Exception) {
                 p.release()
             }
         }
+        return false
     }
 
     private fun vibrate() {
@@ -216,7 +201,13 @@ class AlarmService : Service() {
         changed()
     }
 
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+    }
+
     override fun onDestroy() {
+        running = false
         quiet()
         super.onDestroy()
     }
@@ -224,12 +215,14 @@ class AlarmService : Service() {
     companion object {
         const val CHANNEL = "alarms"
         private const val NOTIFICATION_ID = 7100
+        /** Rings without the service (Android refused to start it): sound and vibration on the channel */
+        const val FALLBACK_CHANNEL = "alarms_ring"
         private const val ACTION_RING = "casa.mignon.beacon.alarm.RING"
         private const val ACTION_SNOOZE = "casa.mignon.beacon.alarm.SNOOZE"
         private const val ACTION_STOP = "casa.mignon.beacon.alarm.STOP"
-        private const val EXTRA_ID = "id"
-        private const val EXTRA_SLOT = "slot"
-        private const val EXTRA_SNOOZE = "snooze"
+
+        /** The service is up (the ringing screen starts it when it isn't) */
+        @Volatile var running = false
 
         /** The ringing screen listens: the alarm stopped or snoozed somewhere else (a tag, the notification) */
         @Volatile var onChange: (() -> Unit)? = null
@@ -249,23 +242,121 @@ class AlarmService : Service() {
 
         fun scanLine(a: Alarm?): String = "Scan ${a?.tagName?.ifEmpty { null } ?: "your tag"} to stop."
 
-        fun ring(c: Context, next: Next) {
-            val i = Intent(c, AlarmService::class.java).setAction(ACTION_RING)
-                .putExtra(EXTRA_ID, next.id).putExtra(EXTRA_SLOT, next.slot).putExtra(EXTRA_SNOOZE, next.snooze)
-            try {
-                c.startForegroundService(i)
-            } catch (e: Exception) {
-                // Android refused the service (rare: no exemption at that moment): the time counts as rung
-                Alarms.update(c) { it.copy(rang = it.rang + (next.id to next.slot)) }
-                Alarms.sync(c)
-            }
+        /**
+         * Starts ringing [r] (already in the state). Android may refuse a foreground service started
+         * from the background (no exact-alarm exemption: "Alarms on time" not allowed): then the
+         * ringing notification is posted from here, its channel playing the phone's alarm sound over
+         * and over, and its full-screen intent opens the ringing screen, which starts the service
+         * (an activity in front may) and the alarm's own sound takes over.
+         */
+        fun ring(c: Context, r: Ringing) {
+            if (start(c)) return
+            takeOver(c)
+            fallback(c, r)
         }
+
+        /**
+         * With "Show over other apps" allowed, the ringing screen opens at once, over whatever app is in
+         * use (a full-screen notification only shows as a heads-up on an unlocked phone in use). This
+         * permission lets an app start an activity from the background. Without it, nothing here.
+         */
+        fun takeOver(c: Context) {
+            if (!Settings.canDrawOverlays(c)) return
+            runCatching { c.startActivity(Intent(c, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)) }
+        }
+
+        /**
+         * Beacon opened: true when an alarm rings and its ringing screen must come to the front (only
+         * there does its tag stop it: Beacon's page has no reader on). A ringing left over with no
+         * service (the alarm is gone, or it rang past the hour: Beacon was force-stopped) is cleared,
+         * and so is a ringing notification left with nothing ringing.
+         */
+        fun recover(c: Context): Boolean {
+            val r = Alarms.state(c).ringing
+            if (running) return r != null
+            if (r == null) {
+                c.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+                return false
+            }
+            if (AlarmPlan.stale(r, Alarms.find(c, r.id) != null, System.currentTimeMillis())) {
+                stop(c)
+                return false
+            }
+            return true
+        }
+
+        /** The ringing screen, in front (from Beacon's page or the Alarms page's "Open the alarm") */
+        fun open(c: Context) {
+            runCatching { c.startActivity(Intent(c, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+
+        /** The ringing screen is in front and the service isn't up: start it (allowed from an activity in front). */
+        fun ensure(c: Context) {
+            if (!running && Alarms.state(c).ringing != null) start(c)
+        }
+
+        private fun start(c: Context): Boolean = try {
+            c.startForegroundService(Intent(c, AlarmService::class.java).setAction(ACTION_RING))
+            true
+        } catch (e: Exception) {
+            // ForegroundServiceStartNotAllowedException (an IllegalStateException) on Android 12+
+            false
+        }
+
+        fun fallback(c: Context, r: Ringing) {
+            val a = Alarms.find(c, r.id)
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(
+                NotificationChannel(FALLBACK_CHANNEL, "Alarms ringing", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(
+                        Settings.System.DEFAULT_ALARM_ALERT_URI,
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                    )
+                    enableVibration(a?.vibrate != false)
+                    vibrationPattern = longArrayOf(0, 800, 700)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+            val screen = screenIntent(c)
+            val n = Notification.Builder(c, FALLBACK_CHANNEL)
+                .setSmallIcon(Notifier.smallIcon(c, "alarm"))
+                .setContentTitle(a?.name?.ifEmpty { null } ?: "Alarm")
+                .setContentText(scanLine(a))
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setWhen(r.slot)
+                .setShowWhen(true)
+                .setContentIntent(screen)
+                .setFullScreenIntent(screen, true)
+                .build()
+            // Insistent: the sound repeats until the ringing screen (and the service) takes over
+            n.flags = n.flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_INSISTENT
+            runCatching { nm.notify(NOTIFICATION_ID, n) }
+        }
+
+        fun screenIntent(c: Context): PendingIntent = PendingIntent.getActivity(
+            c, 0, Intent(c, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
         fun snooze(c: Context) = send(c, ACTION_SNOOZE)
         fun stop(c: Context) = send(c, ACTION_STOP)
 
         private fun send(c: Context, action: String) {
-            runCatching { c.startService(Intent(c, AlarmService::class.java).setAction(action)) }
+            // The state first, at once: Beacon's page opened right after sees the alarm already stopped
+            val now = System.currentTimeMillis()
+            Alarms.update(c) { st ->
+                val r = st.ringing ?: return@update st
+                if (action == ACTION_SNOOZE) AlarmPlan.snooze(r, now)?.let { st.copy(ringing = null, snooze = it) } ?: st
+                else st.copy(ringing = null, snooze = if (st.snooze?.id == r.id) null else st.snooze)
+            }
+            // The service goes quiet and ends (it finds nothing ringing any more)
+            if (running && runCatching { c.startService(Intent(c, AlarmService::class.java).setAction(action)) }.isSuccess) return
+            // No service (it was refused, or not started yet): the state and the notification are enough
+            c.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            Alarms.sync(c)
+            changed()
         }
 
         /** An alarm rings and this tag is the one that stops it */

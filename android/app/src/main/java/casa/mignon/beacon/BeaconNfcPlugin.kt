@@ -16,6 +16,7 @@ import casa.mignon.beacon.automation.Runner
 import casa.mignon.beacon.automation.Shield
 import casa.mignon.beacon.automation.Steps
 import casa.mignon.beacon.automation.readNBytesCompat
+import casa.mignon.beacon.alarms.AlarmService
 import casa.mignon.beacon.alarms.Alarms
 import casa.mignon.beacon.chores.Chores
 import android.media.RingtoneManager
@@ -213,6 +214,7 @@ class BeaconNfcPlugin : Plugin() {
             .put("exactAlarm", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
             .put("installApps", context.packageManager.canRequestPackageInstalls())
             .put("fullScreen", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent())
+            .put("overlay", Settings.canDrawOverlays(context))
     }
 
     /** Shield (the sibling app): installed, and whether Beacon holds the permission to control it. */
@@ -245,6 +247,7 @@ class BeaconNfcPlugin : Plugin() {
             "writeSettings" -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg)
             "installApps" -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
             "exactAlarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
+            "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
             "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
             // Notifications turned off in Android's settings: no dialog any more, its page instead
             "notifications" -> if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
@@ -321,6 +324,13 @@ class BeaconNfcPlugin : Plugin() {
             Alarms.sync(context)
             call.resolve()
         }.start()
+    }
+
+    /** The ringing alarm's screen, in front (the Alarms page's "Open the alarm") */
+    @PluginMethod
+    fun openAlarm(call: PluginCall) {
+        if (AlarmService.recover(context)) AlarmService.open(context)
+        call.resolve()
     }
 
     /** The phone's alarm sounds (Android's picker): the chosen one's address and name, or null when cancelled. */

@@ -44,12 +44,14 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Alarms: the ringing screen over the lock screen (Android 14+ asks: Settings → Access), the
-         sound while it rings (a foreground service only then), the CPU awake while it plays -->
+         sound while it rings (a mediaPlayback foreground service only then: Android 17 mutes alarm
+         sound from anything else in the background), the CPU awake while it plays, and optionally
+         the ringing screen over the app in use (Show over other apps, asked in Settings → Access) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -167,11 +169,11 @@
             android:theme="@style/AlarmTheme" />
 
         <!-- The only service, and only while an alarm rings: sound, vibration, the ringing notification.
-             systemExempted for an app allowed exact alarms (Android 14+), else mediaPlayback. -->
+             mediaPlayback: Android 17's audio hardening mutes background playback from other types. -->
         <service
             android:name=".alarms.AlarmService"
             android:exported="false"
-            android:foregroundServiceType="systemExempted|mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- The one alarm clock (ring or snooze) and the sunrise steps before it -->
         <receiver

@@ -104,6 +104,17 @@ export function nextOf(alarms: Alarm[], st: AlarmState, now = Date.now()): { ala
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/** "22:23": the app's 24-hour clock, whatever the phone's language (AlarmPlan.clock) */
+export function clock24(ms: number): string {
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** "Sat 22:23", in English like the rest of the app */
+export function dayClock(ms: number): string {
+    return `${DAYS[(new Date(ms).getDay() + 6) % 7]} ${clock24(ms)}`;
+}
+
 /** "Once", "Every day", "Weekdays", "Weekends", "Mon, Wed, Fri" */
 export function repeatText(days: number[]): string {
     const d = [...days].sort();

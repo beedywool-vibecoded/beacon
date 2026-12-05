@@ -176,4 +176,49 @@ class AlarmPlanTest {
         assertEquals(AlarmState(), AlarmPlan.parseState("not json"))
         assertTrue(AlarmPlan.parse("nope").isEmpty())
     }
+
+    @Test fun beginRingsOnceAndCountsTheTime() {
+        val next = casa.mignon.beacon.alarms.Next("a", 1000, 1000, snooze = false)
+        val (st, r) = AlarmPlan.begin(AlarmState(), next, alarmExists = true, now = 1005, code = "ABCDEFGHJKMN")
+        assertEquals(Ringing("a", 1000, 1005, 0, false, "ABCDEFGHJKMN"), r)
+        assertEquals(1000L, st.rang["a"])
+        assertEquals(r, st.ringing)
+        // The same time again (the receiver and the ringing screen both asked): unchanged
+        val (again, r2) = AlarmPlan.begin(st, next, true, 9999, "NMKJHGFEDCBA")
+        assertEquals(st, again)
+        assertEquals(r, r2)
+    }
+
+    @Test fun beginWhileAnotherRingsOrForAGoneAlarmOnlyCountsIt() {
+        val ringing = Ringing("b", 500, 600, 0, false, "X")
+        val (st, r) = AlarmPlan.begin(AlarmState(ringing = ringing), casa.mignon.beacon.alarms.Next("a", 1000, 1000, false), true, 1005, "Y")
+        assertNull(r)
+        assertEquals(ringing, st.ringing)
+        assertEquals(1000L, st.rang["a"])
+        val (gone, r2) = AlarmPlan.begin(AlarmState(), casa.mignon.beacon.alarms.Next("a", 1000, 1000, false), false, 1005, "Y")
+        assertNull(r2)
+        assertNull(gone.ringing)
+        assertEquals(1000L, gone.rang["a"])
+    }
+
+    @Test fun beginAfterTheSnoozeUsesIt() {
+        val sn = Snooze("a", 1000, 2000, 90_000)
+        val (st, r) = AlarmPlan.begin(AlarmState(snooze = sn), casa.mignon.beacon.alarms.Next("a", 2000, 1000, snooze = true), true, 2001, "Z")
+        assertTrue(r!!.snoozed)
+        assertEquals(90_000L, r.before)
+        assertEquals(1000L, r.slot)
+        assertNull(st.snooze)
+    }
+
+    @Test fun clockIsTwentyFourHours() {
+        assertEquals("22:23", AlarmPlan.clock(at("2026-12-05T22:23:40"), paris))
+        assertEquals("07:05", AlarmPlan.clock(at("2026-12-06T07:05:00"), paris))
+    }
+
+    @Test fun staleRingingIsClearedOnlyWhenGoneOrPastTheHour() {
+        val r = Ringing("a", 0, since = 1_000_000, before = 5 * 60_000, snoozed = true, code = "X")
+        assertEquals(false, AlarmPlan.stale(r, true, 1_000_000 + 30 * 60_000))
+        assertEquals(true, AlarmPlan.stale(r, true, 1_000_000 + 55 * 60_000))
+        assertEquals(true, AlarmPlan.stale(r, false, 1_000_000))
+    }
 }

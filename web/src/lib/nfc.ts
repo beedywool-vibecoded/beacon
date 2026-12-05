@@ -80,6 +80,8 @@ export interface Permissions {
     installApps: boolean;
     /** The ringing alarm over the lock screen (Android 14+ asks for it) */
     fullScreen: boolean;
+    /** Show over other apps: the ringing alarm fills the screen even while the phone is in use */
+    overlay: boolean;
 }
 
 export type PermissionName = keyof Permissions;
@@ -139,6 +141,8 @@ export interface BeaconNfcPlugin {
     choreDone(o: { id: string }): Promise<void>;
     /** Alarms changed: the native side arms its one alarm clock again */
     syncAlarms(): Promise<void>;
+    /** The ringing alarm's native screen, in front (its tag only stops it there) */
+    openAlarm(): Promise<void>;
     /** Android's alarm sound picker: '' = the phone's alarm sound; null uri when cancelled */
     pickRingtone(o: { uri: string }): Promise<{ uri: string | null; name?: string }>;
     /** Apps that offer shortcuts to pick from */

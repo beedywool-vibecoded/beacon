@@ -89,17 +89,29 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   Settings and on the lock screen; its show intent opens `/alarms`) for the next alarm or the snooze,
   and cancels it when none is on. A time missed by more than 10 min (phone off) is skipped; a saved or
   turned-on alarm never rings for a time before it was armed (`armed`). Ringing: `AlarmReceiver` starts
-  `AlarmService` (foreground `systemExempted`, `mediaPlayback` without exact alarms), which records the
-  slot as rung, plays the sound as `USAGE_ALARM` (5 % → full over a minute, within the phone's alarm
+  `AlarmService` (foreground `mediaPlayback`: Android 17's audio hardening mutes background alarm sound
+  from a `systemExempted` service), the slot recorded as rung first (`Alarms.begin`, pure
+  `AlarmPlan.begin`). Android refuses that start from the background without exact alarms allowed: the
+  receiver then posts the ringing notification itself on the `alarms_ring` channel (the phone's alarm
+  sound, insistent), and `AlarmActivity` starts the service once it is in front (`AlarmService.ensure`).
+  The service plays the sound as `USAGE_ALARM` (5 % → full over a minute, within the phone's alarm
   volume), vibrates, and posts the high-priority notification whose full-screen intent opens
-  `AlarmActivity` over the lock screen (Shield's block-screen look). **Only the tag stops it**: reader
+  `AlarmActivity` over the lock screen (Shield's block-screen look). On an unlocked phone in use Android
+  shows that only as a heads-up: with **Show over other apps** allowed (optional, Settings → Access),
+  the service also starts `AlarmActivity` directly (`takeOver`), so it always fills the screen. **Only the tag stops it**: reader
   mode in `AlarmActivity` (UID match; another tag says "Not this tag."; the tag's own automation still
   runs), or `AutomationActivity` when the tag carries Beacon's record and the screen is elsewhere. One
-  snooze (10 min). While it rings the Alarms page can't turn it off, edit or delete it, and
-  `syncAlarms` never stops it. Tag lost: "Lost the tag?" asks to type a random 12-letter code (no I, L, O, Q;
+  snooze (10 min). While it rings, Beacon's own page has no reader on, so opening Beacon brings
+  `AlarmActivity` to the front (`MainActivity.onResume` → `AlarmService.recover`/`open`), and the Alarms
+  page shows an "Open the alarm" card (`openAlarm`); the page can't turn it off, edit or delete it, and
+  `syncAlarms` never stops it. A ringing left behind with no service (force-stop) is cleared on Beacon's
+  start when its alarm is gone or it rang past the hour (`AlarmPlan.stale`), and a ringing notification
+  left with nothing ringing is removed. Stop/snooze update the state at once, then end the service. Tag lost: "Lost the tag?" asks to type a random 12-letter code (no I, L, O, Q;
   case and spaces ignored); after 10 minutes of ringing (across the snooze) a plain Stop shows; after
   an hour it goes quiet with a notification. Android 14+ needs Settings → Access → Alarm screen
-  (full-screen intents) and Alarms on time (exact alarms).
+  (full-screen intents) and Alarms on time (exact alarms); the Alarms page says "Alarms may not ring"
+  in red while exact alarms aren't allowed. Times show on the app's 24-hour clock in English
+  (`clock24`, `dayClock`; `AlarmPlan.clock` natively), whatever the phone's language.
 - **Your apps**: Settings → Apps keeps one connection per app (address typed once, a token made
   in that app: Lights, Stability, Cadence API tokens; Parcel's read token; Recur, Lock; VPS Admin's
   API token as "Servers"). Each connected app registers a preset source: "Add a step" asks it for

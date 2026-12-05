@@ -2,6 +2,7 @@ package casa.mignon.beacon
 
 import android.content.Intent
 import android.os.Bundle
+import casa.mignon.beacon.alarms.AlarmService
 import casa.mignon.beacon.alarms.Alarms
 import casa.mignon.beacon.chores.Chores
 import com.getcapacitor.BridgeActivity
@@ -20,6 +21,12 @@ class MainActivity : BridgeActivity() {
             runCatching { Chores.sync(applicationContext) }
             runCatching { Alarms.sync(applicationContext) }
         }.start()
+    }
+
+    // An alarm ringing: its screen comes to the front (only there does its tag stop it)
+    override fun onResume() {
+        super.onResume()
+        if (AlarmService.recover(this)) AlarmService.open(this)
     }
 
     override fun onNewIntent(intent: Intent) {

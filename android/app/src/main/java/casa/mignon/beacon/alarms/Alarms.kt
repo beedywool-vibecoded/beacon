@@ -43,6 +43,19 @@ object Alarms {
         return next
     }
 
+    /** The alarm clock went off: the ringing state is written here (the service or the fallback show it). */
+    fun begin(c: Context, next: Next): Ringing? {
+        var shown: Ringing? = null
+        update(c) { st ->
+            val (out, r) = AlarmPlan.begin(st, next, find(c, next.id) != null, System.currentTimeMillis(), AlarmPlan.newCode())
+            shown = r
+            out
+        }
+        // The next alarm (not this time again) is armed while this one rings
+        sync(c)
+        return shown
+    }
+
     fun canExact(c: Context): Boolean = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
     private fun ringIntent(c: Context) = PendingIntent.getBroadcast(
@@ -140,7 +153,8 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             RING -> {
                 val next = Alarms.armed(context) ?: return Alarms.sync(context)
-                AlarmService.ring(context, next)
+                val r = Alarms.begin(context, next) ?: return
+                AlarmService.ring(context, r)
             }
             SUNRISE -> {
                 val pending = goAsync()

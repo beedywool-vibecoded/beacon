@@ -199,6 +199,30 @@ object AlarmPlan {
         return level to white
     }
 
+    // --- Starting to ring --------------------------------------------------------------------
+
+    /**
+     * The alarm clock went off for [next]: the new state, and the ringing to show (null: nothing
+     * rings, because another alarm already rings or this one is gone; the time still counts as rung).
+     * Ringing again for the same time (the intent came twice) keeps the ringing as it is.
+     */
+    fun begin(st: AlarmState, next: Next, alarmExists: Boolean, now: Long, code: String): Pair<AlarmState, Ringing?> {
+        val current = st.ringing
+        if (current != null && current.id == next.id && current.slot == next.slot) return st to current
+        val rang = st.rang + (next.id to next.slot)
+        if (current != null || !alarmExists) return st.copy(rang = rang) to null
+        val sn = st.snooze
+        val r = if (next.snooze && sn != null && sn.id == next.id) ringAgain(sn, now, code)
+        else Ringing(next.id, next.slot, now, 0, snoozed = false, code = code)
+        return st.copy(ringing = r, snooze = null, rang = rang) to r
+    }
+
+    /** "22:23", the app's 24-hour clock whatever the phone's language */
+    fun clock(ms: Long, zone: ZoneId): String {
+        val t = Instant.ofEpochMilli(ms).atZone(zone)
+        return "%02d:%02d".format(t.hour, t.minute)
+    }
+
     // --- While it rings ----------------------------------------------------------------------
 
     /** Player volume at [elapsed] ms of ringing: from 5 % to full over [RAMP_MS]. */
@@ -210,6 +234,9 @@ object AlarmPlan {
     fun canSnooze(r: Ringing): Boolean = !r.snoozed
 
     /** How long it has rung in all, across the snooze. */
+    /** A ringing with no service left behind (force-stopped): its alarm is gone, or it rang past the hour */
+    fun stale(r: Ringing, alarmExists: Boolean, now: Long): Boolean = !alarmExists || rungFor(r, now) >= MAX_RING_MS
+
     fun rungFor(r: Ringing, now: Long): Long = r.before + (now - r.since).coerceAtLeast(0)
 
     /** The plain Stop button shows after 10 minutes of ringing. */

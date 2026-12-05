@@ -11,7 +11,9 @@ import { confirmDelete } from '@beedywool/kit/lib/confirm';
 import AlarmEditor from '@/components/AlarmEditor.vue';
 import NeedsNotice from '@/components/NeedsNotice.vue';
 import NfcNotice from '@/components/NfcNotice.vue';
-import { isOn, newAlarm, nextOf, nextRing, repeatText, ringsIn, type Alarm } from '@/lib/alarms';
+import Collapse from '@beedywool/kit/components/Collapse.vue';
+import { BeaconNfc } from '@/lib/nfc';
+import { clock24, dayClock, isOn, newAlarm, nextOf, nextRing, repeatText, ringsIn, type Alarm } from '@/lib/alarms';
 import { putAlarm, refreshNative, removeAlarm, setAlarmOn, store } from '@/lib/store';
 
 const editing = ref(false);
@@ -25,10 +27,12 @@ const onVis = () => {
     if (document.visibilityState === 'visible') {
         now.value = Date.now();
         void refreshNative();
+        void readExact();
     }
 };
 onMounted(() => {
     void refreshNative();
+    void readExact();
     timer = window.setInterval(() => (now.value = Date.now()), 30_000);
     document.addEventListener('visibilitychange', onVis);
 });
@@ -37,9 +41,34 @@ onUnmounted(() => {
     document.removeEventListener('visibilitychange', onVis);
 });
 
-const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-const dayClock = (ms: number) =>
-    new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const clock = clock24;
+
+// The ringing screen is native: only there does the tag stop the alarm (this page has no reader on)
+const ringingAlarm = computed(() => store.alarms.find((a) => a.id === store.alarmState.ringing?.id) ?? null);
+async function openAlarm() {
+    try {
+        await BeaconNfc.openAlarm();
+    } catch {
+        toast('The alarm screen did not open. Try again.');
+    }
+}
+
+// Without "Alarms on time" Android may not let an alarm ring with Beacon closed: said loud, first
+const exact = ref(true);
+async function readExact() {
+    try {
+        exact.value = (await BeaconNfc.permissions()).exactAlarm;
+    } catch {
+        exact.value = true;
+    }
+}
+async function allowExact() {
+    try {
+        exact.value = (await BeaconNfc.request({ name: 'exactAlarm' })).exactAlarm;
+    } catch {
+        void readExact();
+    }
+}
 
 const list = computed(() =>
     [...store.alarms]
@@ -111,7 +140,27 @@ const menu = (a: Alarm, ringing: boolean) => [
         </div>
 
         <NfcNotice />
-        <NeedsNotice v-if="store.alarms.length" :needs="['notifications', 'exactAlarm', 'fullScreen']" />
+        <Collapse>
+            <section v-if="ringingAlarm" class="card ring" role="alert">
+                <Icon name="alarm" :size="22" />
+                <div class="grow">
+                    <h2>{{ ringingAlarm.time }} alarm is ringing</h2>
+                    <div class="small">Open it, then scan {{ ringingAlarm.tagName || 'its tag' }} to stop it.</div>
+                </div>
+                <button type="button" class="btn btn-filled st" @click="openAlarm">Open the alarm</button>
+            </section>
+        </Collapse>
+        <Collapse>
+            <section v-if="store.alarms.length && !exact" class="card must" role="alert">
+                <Icon name="alert" :size="22" />
+                <div class="grow">
+                    <h2>Alarms may not ring</h2>
+                    <div class="small">Allow Alarms on time so they ring, even with Beacon closed.</div>
+                </div>
+                <button type="button" class="btn btn-filled st" @click="allowExact">Allow</button>
+            </section>
+        </Collapse>
+        <NeedsNotice v-if="store.alarms.length" :needs="['notifications', 'fullScreen', 'overlay']" />
 
         <section v-if="!store.alarms.length" class="card empty">
             <AppMark :size="72" />
@@ -165,6 +214,43 @@ const menu = (a: Alarm, ringing: boolean) => [
 </template>
 
 <style scoped>
+/* Something wrong: the error container (design.md §2), the one red on the page */
+.must {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--ec);
+    color: var(--on-ec);
+}
+.must h2 {
+    font-size: 17px;
+}
+.must .btn-filled {
+    background: var(--error);
+    color: var(--on-error);
+}
+/* An alarm ringing: the primary container, above everything */
+.ring {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--pc);
+    color: var(--on-pc);
+}
+.ring h2 {
+    font-size: 17px;
+}
+/* On a phone the button goes under the text, whole */
+.ring {
+    flex-wrap: wrap;
+}
+.ring .grow {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+.ring .btn {
+    margin-inline-start: auto;
+}
 /* Every card the same anatomy (time and repeat, switch; one line, the tag, the menu) */
 .alarm {
     display: flex;

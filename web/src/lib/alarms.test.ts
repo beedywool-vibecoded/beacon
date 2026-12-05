@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     alarmProblem,
+    clock24,
+    dayClock,
     isOn,
     newAlarm,
     nextOf,
@@ -102,4 +104,11 @@ test('a stored alarm is read with defaults', () => {
     assert.equal(a.sunriseMin, 60);
     assert.equal(a.vibrate, false);
     assert.equal(a.enabled, true);
+});
+
+test('times read in English on the 24-hour clock, whatever the phone', () => {
+    assert.equal(clock24(at('2026-12-05T22:23:40')), '22:23');
+    assert.equal(clock24(at('2026-12-06T07:05:00')), '07:05');
+    assert.equal(dayClock(at('2026-12-05T22:23:00')), 'Sat 22:23');
+    assert.equal(dayClock(at('2026-12-07T06:45:00')), 'Mon 06:45');
 });
