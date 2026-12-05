@@ -99,7 +99,7 @@ settings, same signing key, same battery rules. Its control contract is [docs/sh
   otherwise.
 - **Lean APK**: release builds use R8 (`minifyEnabled`) and `shrinkResources`; the icon is vector only
   (no PNG mipmaps, minSdk 26); only the Capacitor plugins used (`@capacitor/app` for Back and resume,
-  `@capacitor/preferences`). Add a plugin only when a feature needs it. The release APK is about 1 MB.
+  `@capacitor/preferences`). Add a plugin only when a feature needs it. The release APK is about 1.2 MB (0.2.0: the icon font and QR codes).
 - No service worker inside Capacitor (`pwa: false`): the web files ship in the APK.
 
 ## Never
