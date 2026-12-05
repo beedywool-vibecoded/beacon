@@ -37,7 +37,7 @@ const big = computed(() => isBig(edit.value));
 const title = computed(() => entryOf(edit.value).label);
 const problem = computed(() => stepProblem(edit.value));
 const ERRORS = [
-    { value: 'default', label: 'As the automation' },
+    { value: 'default', label: 'Usual' },
     { value: 'stop', label: 'Stop' },
     { value: 'continue', label: 'Go on' },
 ];

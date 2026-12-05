@@ -32,7 +32,7 @@ test('steps read like sentences', () => {
     assert.equal(stepSentence({ ...newStep('wait'), seconds: 5 }), 'Wait 5 seconds');
     assert.equal(
         stepSentence({ ...newStep('lights'), mode: 'white', white: 10, level: 20 }),
-        'Lights: warm white, 20 %'
+        'Lights: warm white, 20\u00a0%'
     );
     assert.equal(stepSentence({ ...newStep('popup'), title: 'Good night' }), 'Show ‘Good night’');
     assert.equal(stepSentence({ ...newStep('alarm'), hour: 7, minute: 5 }), 'Set an alarm for 07:05');
@@ -40,7 +40,7 @@ test('steps read like sentences', () => {
     assert.equal(stepSentence({ ...newStep('shield'), mode: 'pause', minutes: 5 }), 'Pause Shield for 5 minutes');
     assert.equal(
         stepSentence({ ...newStep('lights'), mode: 'color', color: '#fe2222', level: 50 }),
-        'Lights: red, 50 %'
+        'Lights: red, 50\u00a0%'
     );
 });
 
@@ -72,7 +72,7 @@ test('problems: nested steps and conditions are checked', () => {
 test('conditions in words', () => {
     assert.equal(conditionSentence({ type: 'days', days: [1, 2, 3, 4, 5] }), 'It is a weekday');
     assert.equal(conditionSentence({ type: 'charging', is: false }), 'Not charging');
-    assert.equal(conditionSentence({ type: 'battery', op: 'below', level: 15 }), 'Battery below 15 %');
+    assert.equal(conditionSentence({ type: 'battery', op: 'below', level: 15 }), 'Battery below 15\u00a0%');
     assert.equal(conditionSentence({ type: 'var', name: 'n', op: '>', value: '3' }), 'n is above 3');
 });
 

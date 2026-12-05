@@ -183,7 +183,6 @@ const isChoices = (t: string) => IS.map((c, i) => ({ value: c.value, label: ISNT
     align-items: center;
     gap: 14px;
     min-height: 44px;
-    margin-right: -8px;
 }
 .t {
     flex: 1;

@@ -40,7 +40,14 @@ const chips = [{ id: 'all' as const, label: 'All', icon: 'apps' as const }, ...C
         <div class="picker">
             <label class="field search">
                 <Icon name="search" :size="20" />
-                <input v-model="query" type="search" placeholder="Search steps" aria-label="Search steps" />
+                <input
+                    v-model="query"
+                    type="text"
+                    inputmode="search"
+                    enterkeyhint="search"
+                    placeholder="Search steps"
+                    aria-label="Search steps"
+                />
             </label>
             <div class="cats" data-hscroll role="radiogroup" aria-label="Category">
                 <button

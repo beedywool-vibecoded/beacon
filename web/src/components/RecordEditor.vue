@@ -127,7 +127,6 @@ const emit = defineEmits<{ remove: [] }>();
     align-items: center;
     gap: 14px;
     min-height: 44px;
-    margin-right: -8px;
 }
 .ic {
     display: grid;

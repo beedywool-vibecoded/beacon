@@ -151,7 +151,7 @@ const when = (ms: number) =>
                 <div class="top">
                     <ProgressRing :progress="st.progress" :state="st.state" :icon="c.icon as IconName" />
                     <div class="grow txt">
-                        <h2 class="ellipsis">{{ c.name }}</h2>
+                        <h2>{{ c.name }}</h2>
                         <span class="small" :class="st.state === 'due' ? 'due' : 'muted'">{{
                             dueText(st.due, now)
                         }}</span>
@@ -182,7 +182,7 @@ const when = (ms: number) =>
                 <div v-for="t in historyList" :key="t" class="hrow">
                     <Icon name="choreDone" :size="20" class="muted" />
                     <span class="grow">{{ when(t) }}</span>
-                    <span class="muted small">{{ ago(t, now) }}</span>
+                    <span class="muted small nowrap">{{ ago(t, now) }}</span>
                 </div>
             </div>
         </M3Dialog>
@@ -226,5 +226,8 @@ const when = (ms: number) =>
 }
 .none {
     margin: 0;
+}
+.nowrap {
+    white-space: nowrap;
 }
 </style>

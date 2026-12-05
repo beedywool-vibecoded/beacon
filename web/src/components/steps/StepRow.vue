@@ -80,6 +80,12 @@ const sub = computed(() => {
 .held .handle {
     cursor: grabbing;
 }
+/* The state layer covers the whole row (handle included), with the row's corners */
+.main.st {
+    position: static;
+    overflow: visible;
+    border-radius: inherit;
+}
 .main {
     display: flex;
     align-items: center;

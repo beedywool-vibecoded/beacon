@@ -601,9 +601,9 @@ export function stepSentence(s: Step, ctx: SentenceContext = {}): string {
         case 'ringer':
             return `Ring mode: ${label(RINGER_CHOICES, s.mode).toLowerCase()}`;
         case 'volume':
-            return `${label(STREAM_CHOICES, s.stream)} volume ${s.level ?? 0} %`;
+            return `${label(STREAM_CHOICES, s.stream)} volume ${s.level ?? 0}\u00a0%`;
         case 'brightness':
-            return s.mode === 'auto' ? 'Brightness: automatic' : `Brightness ${s.level ?? 0} %`;
+            return s.mode === 'auto' ? 'Brightness: automatic' : `Brightness ${s.level ?? 0}\u00a0%`;
         case 'screen_timeout':
             return `Screen turns off after ${duration(s.seconds)}`;
         case 'vibrate':
@@ -696,11 +696,11 @@ function lightsSentence(s: Step): string {
         case 'off':
             return 'Lights off';
         case 'color':
-            return `Lights: ${colorName(s.color ?? '#ffffff')}, ${s.level ?? 100} %`;
+            return `Lights: ${colorName(s.color ?? '#ffffff')}, ${s.level ?? 100}\u00a0%`;
         case 'white':
-            return `Lights: ${(s.white ?? 50) < 40 ? 'warm' : (s.white ?? 50) > 60 ? 'cool' : 'neutral'} white, ${s.level ?? 100} %`; // prettier-ignore
+            return `Lights: ${(s.white ?? 50) < 40 ? 'warm' : (s.white ?? 50) > 60 ? 'cool' : 'neutral'} white, ${s.level ?? 100}\u00a0%`; // prettier-ignore
         case 'brightness':
-            return `Lights brightness ${s.level ?? 100} %`;
+            return `Lights brightness ${s.level ?? 100}\u00a0%`;
         case 'effect':
             return `Lights effect: ${(EFFECTS[s.effect ?? 0] ?? 'effect').toLowerCase()}`;
         default:
@@ -739,7 +739,7 @@ export function conditionSentence(c: Condition): string {
         case 'wifi':
             return `${not ? 'Not on' : 'On'} Wi-Fi ${c.ssid ? `‘${c.ssid}’` : ''}`.trim();
         case 'battery':
-            return `Battery ${c.op === 'above' ? 'above' : 'below'} ${c.level ?? 20} %`;
+            return `Battery ${c.op === 'above' ? 'above' : 'below'} ${c.level ?? 20}\u00a0%`;
         case 'charging':
             return not ? 'Not charging' : 'Charging';
         case 'headphones':
