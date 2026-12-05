@@ -58,12 +58,13 @@ const AUTOMATIONS = [
         id: 'a3',
         key: 'k3aaaaaaaaaaaaaaaaaaaaaa',
         name: 'Shopping list',
-        icon: 'print',
+        icon: 'shopping',
         confirm: 'none',
         onError: 'continue',
         v: 2,
         turns: [
             [
+                // A print step saved by 0.2.0 (printing is gone since 0.2.1): shown as not available
                 step('u1', 'print_page', { mode: 'checklist', title: 'Shopping', items: ['Milk', 'Eggs'], date: true }),
                 step('u2', 'http', { method: 'POST', url: 'https://example.com/hook', headers: [], body: '{"done": true}', auth: 'none', timeout: 10 }), // prettier-ignore
             ],
@@ -118,7 +119,6 @@ const SEED = {
     'beacon.chores': CHORES,
     'beacon.choreDone': DONE,
     'beacon.light': { address: 'BE:16:F8:21:0A:33', name: 'ELK-BLEDOM' },
-    'beacon.printer': { host: '192.168.1.66', port: 9100 },
 };
 
 const { chromium } = await loadChromium();
@@ -157,6 +157,7 @@ async function open({ width = 360, height = 780, dark = false, seed = SEED, perm
                     callPhone: false,
                     sendSms: false,
                     exactAlarm: false,
+                    installApps: false,
                     ...perms,
                 },
                 tap() {},
@@ -233,6 +234,25 @@ async function measure(p, label) {
                 })
                 .join(' | ');
         });
+        // Settings-like columns of cards, and the kit's setting rows (design.md §5: gap 16; rows 14 0, gap 16)
+        const cols = [...scope.querySelectorAll('.cols')].filter(vis);
+        if (cols.length) {
+            out.cols = [
+                ...new Set(cols.map((c) => `${px(getComputedStyle(c).columnGap)}/${px(getComputedStyle(c).rowGap)}`)),
+            ].join(', ');
+            out.colGap = [
+                ...new Set([...scope.querySelectorAll('.col')].filter(vis).map((c) => px(getComputedStyle(c).rowGap))),
+            ].join(', ');
+        }
+        const rows = [...scope.querySelectorAll('.setting')].filter(vis);
+        if (rows.length)
+            out.settingRows = [
+                ...new Set(
+                    rows.map(
+                        (r) => `padding ${px(getComputedStyle(r).padding)}, gap ${px(getComputedStyle(r).columnGap)}`
+                    )
+                ),
+            ].join('; ');
         // Flex rows of buttons: their gap
         out.buttonRows = [
             ...new Set(
@@ -344,13 +364,14 @@ await dialog(p).getByRole('button', { name: 'Cancel' }).click();
 await settle(p);
 await dialog(p).getByRole('button', { name: 'Add a step' }).last().click();
 await settle(p);
-await dialog(p).getByLabel('Search steps').fill('print');
+await dialog(p).getByLabel('Search steps').fill('timer');
 await settle(p, 400);
 await shot(p, 'picker-search-360', false);
-await dialog(p).getByText('Print a checklist', { exact: true }).click();
-await settle(p);
-await shot(p, 'step-print-360', false);
-await dialog(p).getByRole('button', { name: 'Cancel' }).click();
+await dialog(p)
+    .getByRole('button', { name: 'Close' })
+    .first()
+    .click()
+    .catch(() => p.keyboard.press('Escape'));
 await settle(p);
 await dialog(p)
     .getByText('More options', { exact: true })
@@ -359,6 +380,19 @@ await dialog(p)
     .catch(() => {});
 await settle(p, 500);
 await shot(p, 'editor-more-options-360', false);
+await p.close();
+
+// A step this version no longer has (a 0.2.0 print step): "not available", Remove
+p = await open();
+await go(p, '/automations');
+await p.getByRole('button', { name: 'Shopping list actions' }).click();
+await settle(p, 300);
+await p.getByRole('menuitem', { name: 'Edit' }).click();
+await settle(p, 900);
+await shot(p, 'editor-gone-step-360', false);
+await dialog(p).locator('.sen').nth(0).click();
+await settle(p);
+await shot(p, 'step-gone-360', false);
 await p.close();
 
 // Desk focus: two taps taking turns
@@ -438,12 +472,14 @@ for (const [w, h, dark, tag] of [
     [360, 780, true, 'dark-360'],
 ]) {
     p = await open({ width: w, height: h, dark });
-    await go(p, '/settings');
-    await shot(p, `settings-${tag}`);
+    for (const tab of ['general', 'access', 'devices', 'data']) {
+        await go(p, tab === 'general' ? '/settings/general' : `/settings/${tab}`);
+        await shot(p, `settings-${tab}-${tag}`);
+    }
     await p.close();
 }
 p = await open({ seed: { ...SEED, 'beacon.light': null } });
-await go(p, '/settings');
+await go(p, '/settings/devices');
 await p
     .getByRole('button', { name: /Find the strip|Find/ })
     .first()
