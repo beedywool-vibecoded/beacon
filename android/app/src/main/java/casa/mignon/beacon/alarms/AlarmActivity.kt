@@ -51,7 +51,9 @@ import java.time.ZoneId
  * stop."; Snooze (once); "Lost the tag?" (type the code shown); Stop once it has rung 10 minutes.
  *
  * Only the alarm's tag stops it: NFC reader mode is on while this screen is in front (any other tag
- * says "Not this tag." and does nothing). With the screen elsewhere, the tag still stops it through
+ * says "Not this tag." and does nothing). Locked with "Require device unlock for NFC" on, Android
+ * reads no tag: the screen asks for the unlock once (then on a tap on the scan line) and stays in
+ * front after it. With the screen elsewhere, the tag still stops it through
  * AutomationActivity if it carries Beacon's record. Native and light (no WebView); one animator,
  * only while it shows. Back does nothing: the alarm rings until it's stopped.
  */
@@ -127,7 +129,8 @@ class AlarmActivity : ComponentActivity() {
         }
         clock = text(64f, 400, pal.onSurface).apply { fontFeatureSettings = "tnum" }
         name = text(22f, 500, pal.onSurface)
-        scan = text(15f, 400, pal.onSv)
+        // Locked with "Require device unlock for NFC" on: a tap here asks to unlock (Android reads no tag till then)
+        scan = text(15f, 400, pal.onSv).apply { setOnClickListener { if (needsUnlock()) askUnlock() } }
         note = text(15f, 500, pal.primary).apply { alpha = 0f; text = " " }
         snooze = pill("Snooze 10 min", "snooze", pal.secc, pal.onSecc, big = true).apply { setOnClickListener { snoozeNow() } }
         stop = pill("Stop", "stop", pal.primary, pal.onPrimary, big = true).apply {
@@ -235,7 +238,7 @@ class AlarmActivity : ComponentActivity() {
         clock.text = AlarmPlan.clock(System.currentTimeMillis(), ZoneId.systemDefault())
         name.text = a?.name.orEmpty()
         name.visibility = if (a?.name.isNullOrEmpty()) View.GONE else View.VISIBLE
-        scan.text = AlarmService.scanLine(a)
+        scan.text = if (needsUnlock()) "Unlock, then " + AlarmService.scanLine(a).replaceFirstChar { it.lowercase() } else AlarmService.scanLine(a)
         snooze.visibility = if (AlarmPlan.canSnooze(r)) View.VISIBLE else View.GONE
         if (AlarmPlan.stopAllowed(r, System.currentTimeMillis()) && stop.visibility != View.VISIBLE) {
             stop.alpha = 0f
@@ -304,6 +307,40 @@ class AlarmActivity : ComponentActivity() {
             }
             finish()
         }
+    }
+
+    // --- Locked: NFC needs the phone unlocked ------------------------------------------------
+
+    /**
+     * "Require device unlock for NFC" (Secure NFC) is on and the phone is locked: Android reads no
+     * tag at all, so the tag can't stop the alarm until the phone is unlocked.
+     */
+    private fun needsUnlock(): Boolean {
+        val km = getSystemService(android.app.KeyguardManager::class.java) ?: return false
+        if (!km.isKeyguardLocked) return false
+        if (Build.VERSION.SDK_INT < 29) return false
+        val a = adapter ?: return false
+        return runCatching { a.isSecureNfcSupported && a.isSecureNfcEnabled }.getOrDefault(false)
+    }
+
+    /** Asked by itself once per screen; after that, a tap on the scan line asks again */
+    private var autoAsked = false
+
+    /**
+     * Android's unlock (fingerprint, face or PIN) over this screen; unlocked, the screen stays in
+     * front with the tag reader on, and the alarm rings on until the tag is scanned.
+     */
+    private fun askUnlock() {
+        val km = getSystemService(android.app.KeyguardManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT < 26) return
+        km.requestDismissKeyguard(this, object : android.app.KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() {
+                refresh()
+                readerOn()
+            }
+            override fun onDismissCancelled() = refresh()
+            override fun onDismissError() = refresh()
+        })
     }
 
     // --- Lost the tag: the code -------------------------------------------------------------
@@ -437,6 +474,10 @@ class AlarmActivity : ComponentActivity() {
         main.removeCallbacks(tick)
         main.postDelayed(tick, 1000)
         readerOn()
+        if (needsUnlock() && !autoAsked) {
+            autoAsked = true
+            main.postDelayed({ if (!isFinishing && needsUnlock()) askUnlock() }, 600)
+        }
         if (reducedMotion()) still() else play()
     }
 
