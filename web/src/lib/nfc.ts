@@ -56,7 +56,16 @@ export type ScanOp = Target &
 
 /** Why a scan failed: `code` for the app's logic, `message` written for people. */
 export type ScanErrorCode =
-    'cancelled' | 'no_nfc' | 'nfc_off' | 'lost' | 'unsupported' | 'read_only' | 'too_big' | 'auth' | 'wrong_tag' | 'io';
+    | 'cancelled'
+    | 'no_nfc'
+    | 'nfc_off'
+    | 'lost'
+    | 'unsupported'
+    | 'read_only'
+    | 'too_big'
+    | 'auth'
+    | 'wrong_tag'
+    | 'io';
 
 export interface InstalledApp {
     package: string;

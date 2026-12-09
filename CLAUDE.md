@@ -199,10 +199,10 @@ Every heavy command under the cap, in `background.slice` (an OOM there doesn't p
 `systemd-run --user --scope -q --slice=background.slice -p MemoryMax=3G -p MemorySwapMax=0 <cmd>`.
 
 ```sh
-npm install && npm run format && npm run lint                  # root: Prettier and ESLint (web, tools)
-cd web && npm install && npm run build && npm test             # vue-tsc + vite, then node:test (src/**/*.test.ts)
-cd web && npm run dev                                          # the UI in a browser, fake NFC (auto tap after 1.5 s)
-cd web && npx cap sync android                                 # copy web/dist and the plugins into android/
+bun install && bun run format && bun run lint                  # root: oxfmt and oxlint (web, tools)
+cd web && bun install && bun run build && bun run test         # vue-tsc + vite, then bun test (src/**/*.test.ts)
+cd web && bun run dev                                          # the UI in a browser, fake NFC (auto tap after 1.5 s)
+cd web && bunx --bun cap sync android                          # copy web/dist and the plugins into android/
 cd android && ./gradlew --no-daemon testDebugUnitTest          # JVM tests (NDEF, records, NTAG, automations)
 cd android && ./gradlew --no-daemon assembleDebug assembleRelease  # debug = casa.mignon.beacon.debug, installs next to the release
 node tools/build-app-icons.mjs                                 # favicon + adaptive icon from the glyph
