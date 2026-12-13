@@ -182,9 +182,7 @@ async function beforeClose() {
                         <ChoiceGroup v-model="edit.confirm" :options="CONFIRM" label="Ask before running" />
                     </div>
                     <M3Reveal :show="edit.confirm === 'none' && copiedRisk">
-                        <p class="small muted">
-                            A copied tag runs it too: ask first for calls and texts.
-                        </p>
+                        <p class="small muted">A copied tag runs it too: ask first for calls and texts.</p>
                     </M3Reveal>
                     <div class="opt">
                         <div>
