@@ -974,6 +974,22 @@ export function isLocalUrl(url: string): boolean {
     return h.includes(':') && /^(fe80:|fd|fc)/.test(h);
 }
 
+/**
+ * Steps a stranger could want to run: anyone who reads a tag once can copy it to another (its key
+ * included: NFC keeps nothing secret), so without "Ask before running" the copy runs them too.
+ */
+export function riskyOnCopiedTag(list: Step[]): boolean {
+    return allSteps(list).some(
+        (s) =>
+            ((s.type === 'call' || s.type === 'sms') && s.direct) ||
+            s.type === 'tasker' ||
+            s.type === 'http' ||
+            s.type === 'intent' ||
+            s.type === 'preset' ||
+            (s.type === 'shield' && (s.mode === 'off' || s.mode === 'pause'))
+    );
+}
+
 /** What Android must allow for these steps to work. */
 export function stepNeeds(list: Step[]): Need[] {
     const needs = new Set<Need>();

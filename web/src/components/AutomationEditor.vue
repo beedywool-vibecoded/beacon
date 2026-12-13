@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import M3FullscreenDialog from '@beedywool/kit/components/M3FullscreenDialog.vue';
 import M3Dialog from '@beedywool/kit/components/M3Dialog.vue';
 import M3Expand from '@beedywool/kit/components/M3Expand.vue';
+import M3Reveal from '@beedywool/kit/components/M3Reveal.vue';
 import Icon from '@beedywool/kit/components/Icon.vue';
 import { confirmAction } from '@beedywool/kit/lib/confirm';
 import ChoiceGroup from './ChoiceGroup.vue';
@@ -15,6 +16,7 @@ import StepList from './steps/StepList.vue';
 import { automationIcon, automationNeeds, automationProblem, type Automation } from '@/lib/actions';
 import { TEMPLATES } from '@/lib/gallery';
 import { expandPresets } from '@/lib/presets';
+import { riskyOnCopiedTag } from '@/lib/steps';
 import type { IconName } from '@beedywool/kit/components/Icon.vue';
 
 const open = defineModel<boolean>({ required: true });
@@ -39,6 +41,8 @@ watch(
     { immediate: true }
 );
 const problem = computed(() => automationProblem(edit.value));
+// Without asking first, a copied tag runs these steps for whoever holds it
+const copiedRisk = computed(() => edit.value.turns.some(riskyOnCopiedTag));
 const needs = computed(() => automationNeeds(edit.value));
 
 const ICONS: IconName[] = [
@@ -177,6 +181,11 @@ async function beforeClose() {
                         </div>
                         <ChoiceGroup v-model="edit.confirm" :options="CONFIRM" label="Ask before running" />
                     </div>
+                    <M3Reveal :show="edit.confirm === 'none' && copiedRisk">
+                        <p class="small muted">
+                            A copied tag runs it too: ask first for calls and texts.
+                        </p>
+                    </M3Reveal>
                     <div class="opt">
                         <div>
                             <div>When a step fails</div>

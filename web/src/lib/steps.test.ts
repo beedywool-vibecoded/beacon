@@ -10,6 +10,7 @@ import {
     entryOf,
     isGone,
     isLocalUrl,
+    riskyOnCopiedTag,
     stepNeeds,
     newStep,
     stepProblem,
@@ -121,4 +122,15 @@ test('web requests to the home network need local network access', () => {
         assert.ok(!isLocalUrl(u), u);
     assert.deepEqual(stepNeeds([{ ...newStep('http'), url: 'http://192.168.1.9/' }]), ['localNetwork']);
     assert.deepEqual(stepNeeds([{ ...newStep('http'), url: 'https://example.com' }]), []);
+});
+
+test('steps a copied tag could run for a stranger', () => {
+    const step = (type: Step['type'], more: Partial<Step> = {}) => ({ id: type, type, ...more }) as Step;
+    assert.equal(riskyOnCopiedTag([step('flashlight'), step('call')]), false);
+    assert.equal(riskyOnCopiedTag([step('call', { direct: true })]), true);
+    assert.equal(riskyOnCopiedTag([step('sms', { direct: true })]), true);
+    assert.equal(riskyOnCopiedTag([step('http')]), true);
+    assert.equal(riskyOnCopiedTag([step('shield', { mode: 'on' })]), false);
+    assert.equal(riskyOnCopiedTag([step('shield', { mode: 'off' })]), true);
+    assert.equal(riskyOnCopiedTag([step('if', { then: [step('tasker')] })]), true);
 });
